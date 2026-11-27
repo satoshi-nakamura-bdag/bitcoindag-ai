@@ -15,6 +15,18 @@ target_compile_options(bdag-simulator PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
+add_library(bdag-ledger src/ledger_state.c)
+target_include_directories(bdag-ledger PUBLIC include)
+target_compile_options(bdag-ledger PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(ledger-state-tests tests/ledger_state_test.c)
+target_link_libraries(ledger-state-tests PRIVATE bdag-ledger)
+target_compile_options(ledger-state-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
 add_library(bdag-dao-treasury src/dao_treasury.c)
 target_include_directories(bdag-dao-treasury PUBLIC include)
 target_compile_options(bdag-dao-treasury PRIVATE
@@ -30,4 +42,5 @@ target_compile_options(dao-treasury-tests PRIVATE
 enable_testing()
 add_test(NAME node_smoke_test COMMAND bdag-node --version)
 add_test(NAME consensus_simulator_test COMMAND bdag-simulator)
+add_test(NAME ledger_state_test COMMAND ledger-state-tests)
 add_test(NAME dao_treasury_test COMMAND dao-treasury-tests)
