@@ -104,12 +104,36 @@ static bool has_bft_quorum(const Validator *validators, size_t count)
 {
     uint64_t total = 0U;
     uint64_t votes = 0U;
+    uint64_t threshold;
     size_t i;
     for (i = 0U; i < count; ++i) {
+        if (UINT64_MAX - total < validators[i].power) return false;
         total += validators[i].power;
-        if (validators[i].precommit) votes += validators[i].power;
+        if (validators[i].precommit) {
+            if (UINT64_MAX - votes < validators[i].power) return false;
+            votes += validators[i].power;
+        }
     }
-    return total > 0U && votes > (total * 2U) / 3U;
+    if (total == 0U) return false;
+    /* floor(2*total/3), computed without overflowing 2*total. */
+    threshold = (total / 3U) * 2U + ((total % 3U) * 2U) / 3U;
+    return votes > threshold;
+}
+
+static bool weighted_quorum_tests(void)
+{
+    const Validator below[] = { { 6U, true }, { 4U, false } };
+    const Validator exact[] = { { 6U, true }, { 3U, false } };
+    const Validator above[] = { { 7U, true }, { 3U, false } };
+    const Validator uneven[] = {
+        { UINT64_MAX, true }, { 1U, false }
+    };
+    const Validator zero[] = { { 0U, true }, { 0U, false } };
+    return !has_bft_quorum(below, 2U) &&
+        !has_bft_quorum(exact, 2U) &&
+        has_bft_quorum(above, 2U) &&
+        !has_bft_quorum(uneven, 2U) &&
+        !has_bft_quorum(zero, 2U);
 }
 
 
@@ -526,6 +550,7 @@ static bool run_tests(void)
     tx_count = unique_transactions(blocks, 3U, order, ordered, accepted);
     if (tx_count != 2U || accepted[0] != 100U || accepted[1] != 300U) return false;
     if (!has_bft_quorum(validators, 3U)) return false;
+    if (!weighted_quorum_tests()) return false;
     validators[2].precommit = false;
     if (has_bft_quorum(validators, 3U)) return false;
     if (!conflicting_quorums_impossible_with_one_byzantine()) return false;
