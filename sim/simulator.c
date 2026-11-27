@@ -205,6 +205,7 @@ typedef struct {
     unsigned round;
     unsigned proposal;
     unsigned locked_value;
+    unsigned locked_round;
     bool locked;
     ConsensusPhase phase;
     bool prevote_seen[MAX_VALIDATORS];
@@ -253,6 +254,7 @@ static bool consensus_enter_precommit(ConsensusState *state, unsigned value,
     if (votes * 3U <= validator_count * 2U) return false;
     state->locked = true;
     state->locked_value = value;
+    state->locked_round = state->round;
     state->phase = PHASE_PRECOMMIT;
     return true;
 }
@@ -449,6 +451,63 @@ static bool round_change_certificate_test(void)
     return has_lock && value == 111U && locked_round == 1U;
 }
 
+
+static bool consensus_start_next_round_certified(ConsensusState *state,
+                                                  const RoundChangeCertificate *cert,
+                                                  size_t validator_count)
+{
+    bool cert_has_lock = false;
+    unsigned cert_value = 0U;
+    unsigned cert_locked_round = 0U;
+    if (state->phase != PHASE_ROUND_CHANGE ||
+        cert->height != state->height || cert->target_round != state->round)
+        return false;
+    if (!round_change_certificate_value(cert, validator_count, &cert_has_lock,
+                                        &cert_value, &cert_locked_round))
+        return false;
+    if (cert_has_lock) {
+        if (state->locked && cert_locked_round == state->locked_round &&
+            cert_value != state->locked_value) return false;
+        if (!state->locked || cert_locked_round > state->locked_round) {
+            state->locked = true;
+            state->locked_round = cert_locked_round;
+            state->locked_value = cert_value;
+        }
+    }
+    (void)memset(state->prevote_seen, 0, sizeof(state->prevote_seen));
+    (void)memset(state->precommit_seen, 0, sizeof(state->precommit_seen));
+    (void)memset(state->prevote_value, 0, sizeof(state->prevote_value));
+    (void)memset(state->precommit_value, 0, sizeof(state->precommit_value));
+    state->proposal = 0U;
+    state->phase = PHASE_PROPOSE;
+    return true;
+}
+
+
+static bool certified_round_transition_test(void)
+{
+    ConsensusState state;
+    RoundChangeCertificate cert;
+    const RoundChangeMessage m0 = { 0U, 45U, 1U, true, 0U, 333U };
+    const RoundChangeMessage m1 = { 1U, 45U, 1U, true, 0U, 333U };
+    const RoundChangeMessage m2 = { 2U, 45U, 1U, false, 0U, 0U };
+    consensus_init(&state, 45U);
+    if (!consensus_propose(&state, 333U)) return false;
+    if (!consensus_prevote(&state, 0U, 333U, 4U) ||
+        !consensus_prevote(&state, 1U, 333U, 4U) ||
+        !consensus_prevote(&state, 2U, 333U, 4U)) return false;
+    if (!consensus_enter_precommit(&state, 333U, 4U)) return false;
+    if (!consensus_round_change(&state)) return false;
+    round_change_certificate_init(&cert, 45U, 1U);
+    if (!round_change_add(&cert, &m0, 4U) ||
+        !round_change_add(&cert, &m1, 4U)) return false;
+    if (consensus_start_next_round_certified(&state, &cert, 4U)) return false;
+    if (!round_change_add(&cert, &m2, 4U)) return false;
+    if (!consensus_start_next_round_certified(&state, &cert, 4U)) return false;
+    return state.phase == PHASE_PROPOSE && state.locked &&
+        state.locked_value == 333U && state.locked_round == 0U;
+}
+
 static bool run_tests(void)
 {
     const DagBlock blocks[] = {
@@ -475,6 +534,7 @@ static bool run_tests(void)
     if (!state_machine_test()) return false;
     if (!round_change_lock_safety_test()) return false;
     if (!round_change_certificate_test()) return false;
+    if (!certified_round_transition_test()) return false;
     return true;
 }
 
