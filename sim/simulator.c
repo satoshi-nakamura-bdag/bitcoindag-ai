@@ -154,6 +154,43 @@ static bool partition_and_restart_tests(void)
         && equal_power_quorum(after_restart, 4U);
 }
 
+
+typedef struct {
+    unsigned validator_id;
+    unsigned height;
+    unsigned round;
+    unsigned target;
+} VoteMessage;
+
+/* Simplified receiver policy: stale-round messages are ignored. Within one
+ * height/round, a validator may support only one checkpoint target. */
+static bool accept_vote(const VoteMessage *message, unsigned current_height,
+                        unsigned current_round, int *seen_target,
+                        size_t validator_count)
+{
+    if (message->validator_id >= validator_count) return false;
+    if (message->height != current_height || message->round != current_round) return false;
+    if (seen_target[message->validator_id] == -1) {
+        seen_target[message->validator_id] = (int)message->target;
+        return true;
+    }
+    return seen_target[message->validator_id] == (int)message->target;
+}
+
+static bool delayed_message_and_equivocation_tests(void)
+{
+    int seen[4] = { -1, -1, -1, -1 };
+    const VoteMessage timely = { 0U, 12U, 3U, 900U };
+    const VoteMessage delayed = { 1U, 12U, 2U, 899U };
+    const VoteMessage equivocation = { 0U, 12U, 3U, 901U };
+    const VoteMessage invalid_validator = { 4U, 12U, 3U, 900U };
+    if (!accept_vote(&timely, 12U, 3U, seen, 4U)) return false;
+    if (accept_vote(&delayed, 12U, 3U, seen, 4U)) return false;
+    if (accept_vote(&equivocation, 12U, 3U, seen, 4U)) return false;
+    if (accept_vote(&invalid_validator, 12U, 3U, seen, 4U)) return false;
+    return seen[0] == 900;
+}
+
 static bool run_tests(void)
 {
     const DagBlock blocks[] = {
@@ -176,6 +213,7 @@ static bool run_tests(void)
     if (has_bft_quorum(validators, 3U)) return false;
     if (!conflicting_quorums_impossible_with_one_byzantine()) return false;
     if (!partition_and_restart_tests()) return false;
+    if (!delayed_message_and_equivocation_tests()) return false;
     return true;
 }
 
@@ -189,6 +227,8 @@ int main(void)
     (void)printf("PASS: parallel DAG topological ordering\n");
     (void)printf("PASS: deterministic conflicting-spend filtering\n");
     (void)printf("PASS: >2/3 validator precommit quorum\n");
+    (void)printf("PASS: stale delayed votes are ignored\n");
+    (void)printf("PASS: conflicting votes from one validator are rejected\n");
     (void)printf("NOTE: educational model only; no cryptography, networking, or production BFT.\n");
     return 0;
 }
