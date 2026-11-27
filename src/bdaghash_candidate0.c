@@ -139,6 +139,67 @@ done:
     return ok;
 }
 
+
+/* Validate a trusted-resume snapshot before continuing. This deliberately
+ * replays the built prefix: it detects corruption anywhere in that prefix,
+ * not only a mismatch in the final block. Call on resume, not every slice. */
+bool bdaghash_c0_builder_validate(const BdagHashC0Context *context,
+                                  const BdagHashC0Builder *builder,
+                                  const uint8_t *table,
+                                  size_t table_size)
+{
+    static const uint8_t label0[] = "BDAGHASH/TABLE0/V1";
+    static const uint8_t labeln[] = "BDAGHASH/TABLE/V1";
+    const uint8_t *parts[4];
+    size_t lengths[4];
+    uint8_t seed[32], index_le[8], expected[32];
+    uint32_t i;
+    EVP_MD_CTX *ctx;
+    bool ok = false;
+
+    if (context == NULL || builder == NULL || table == NULL ||
+        !builder->initialized || builder->block_count == 0U ||
+        builder->next_index == 0U ||
+        builder->next_index > builder->block_count ||
+        (size_t)builder->block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
+        table_size < (size_t)builder->block_count * BDAGHASH_C0_BLOCK_BYTES)
+        return false;
+
+    ctx = EVP_MD_CTX_new();
+    if (ctx == NULL) return false;
+    if (!make_seed(ctx, context, seed) ||
+        memcmp(seed, builder->seed, sizeof(seed)) != 0)
+        goto done;
+
+    store_le64(index_le, 0U);
+    parts[0] = label0; lengths[0] = sizeof(label0) - 1U;
+    parts[1] = seed; lengths[1] = sizeof(seed);
+    parts[2] = index_le; lengths[2] = sizeof(index_le);
+    if (!sha256_parts(ctx, parts, lengths, 3U, expected) ||
+        memcmp(expected, table, sizeof(expected)) != 0)
+        goto done;
+
+    for (i = 1U; i < builder->next_index; ++i) {
+        store_le64(index_le, (uint64_t)i);
+        parts[0] = labeln; lengths[0] = sizeof(labeln) - 1U;
+        parts[1] = seed; lengths[1] = sizeof(seed);
+        parts[2] = index_le; lengths[2] = sizeof(index_le);
+        parts[3] = table + (size_t)(i - 1U) * BDAGHASH_C0_BLOCK_BYTES;
+        lengths[3] = BDAGHASH_C0_BLOCK_BYTES;
+        if (!sha256_parts(ctx, parts, lengths, 4U, expected) ||
+            memcmp(expected, table + (size_t)i * BDAGHASH_C0_BLOCK_BYTES,
+                   sizeof(expected)) != 0)
+            goto done;
+    }
+
+    if (memcmp(expected, builder->last_block, sizeof(expected)) != 0)
+        goto done;
+    ok = true;
+done:
+    EVP_MD_CTX_free(ctx);
+    return ok;
+}
+
 bool bdaghash_c0_builder_is_complete(const BdagHashC0Builder *builder)
 {
     return builder != NULL && builder->initialized &&
