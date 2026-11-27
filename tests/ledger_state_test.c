@@ -5,6 +5,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
     (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
@@ -162,6 +164,20 @@ static int test_posix_file_persistence(void)
     CHECK(bdag_ledger_get_balance(&restored, 42U, &balance));
     CHECK(balance == 123456U);
 
+    /* Existing destination is atomically replaced by a second valid state. */
+    {
+        BdagLedgerState replacement;
+        bdag_ledger_init(&replacement);
+        CHECK(bdag_ledger_add_genesis_account(&replacement, 42U, 777U, true));
+        CHECK(bdag_ledger_seal_genesis(&replacement));
+        CHECK(bdag_ledger_save_file(path, &replacement));
+        bdag_ledger_init(&restored);
+        CHECK(bdag_ledger_load_file(path, &restored));
+        CHECK(restored.account_count == 1U);
+        CHECK(bdag_ledger_get_balance(&restored, 42U, &balance));
+        CHECK(balance == 777U);
+    }
+
     /* Invalid replacement must not disturb the previously saved valid file. */
     bdag_ledger_init(&invalid);
     CHECK(bdag_ledger_add_genesis_account(
@@ -169,9 +185,31 @@ static int test_posix_file_persistence(void)
     CHECK(!bdag_ledger_save_file(path, &invalid));
     bdag_ledger_init(&restored);
     CHECK(bdag_ledger_load_file(path, &restored));
-    CHECK(restored.account_count == 2U);
-    CHECK(bdag_ledger_get_balance(&restored, 7U, &balance));
-    CHECK(balance == 654321U);
+    CHECK(restored.account_count == 1U);
+    CHECK(bdag_ledger_get_balance(&restored, 42U, &balance));
+    CHECK(balance == 777U);
+
+    /* Persisted file must not grant group/other permissions. */
+    {
+        struct stat st;
+        CHECK(stat(path, &st) == 0);
+        CHECK((st.st_mode & 0777) == 0600);
+    }
+
+    /* Truncated/corrupt file load must fail without modifying caller state. */
+    {
+        int corrupt_fd = open(path, O_WRONLY | O_TRUNC);
+        uint8_t broken[3] = { 1U, 2U, 3U };
+        CHECK(corrupt_fd >= 0);
+        CHECK(write(corrupt_fd, broken, sizeof(broken)) == (ssize_t)sizeof(broken));
+        CHECK(close(corrupt_fd) == 0);
+        bdag_ledger_init(&restored);
+        CHECK(bdag_ledger_add_genesis_account(&restored, 88U, 321U, false));
+        CHECK(!bdag_ledger_load_file(path, &restored));
+        CHECK(restored.account_count == 1U);
+        CHECK(bdag_ledger_get_balance(&restored, 88U, &balance));
+        CHECK(balance == 321U);
+    }
 
     CHECK(unlink(path) == 0);
     return 0;
