@@ -347,12 +347,12 @@ static bool state_machine_test(void)
     if (!consensus_prevote(&state, 1U, 777U, 4U)) return false;
     if (consensus_enter_precommit(&state, 777U, validators, 4U)) return false;
     if (!consensus_prevote(&state, 2U, 777U, 4U)) return false;
-    if (!consensus_enter_precommit(&state, 777U, 4U)) return false;
+    if (!consensus_enter_precommit(&state, 777U, validators, 4U)) return false;
     if (!consensus_precommit(&state, 0U, 777U, 4U)) return false;
     if (!consensus_precommit(&state, 1U, 777U, 4U)) return false;
     if (consensus_finalize(&state, 777U, validators, 4U)) return false;
     if (!consensus_precommit(&state, 2U, 777U, 4U)) return false;
-    if (!consensus_finalize(&state, 777U, 4U)) return false;
+    if (!consensus_finalize(&state, 777U, validators, 4U)) return false;
     if (state.phase != PHASE_FINALIZED) return false;
     if (consensus_round_change(&state)) return false;
     return true;
@@ -531,6 +531,9 @@ static bool consensus_start_next_round_certified(ConsensusState *state,
 
 static bool certified_round_transition_test(void)
 {
+    const Validator validators[] = {
+        { 40U, false }, { 30U, false }, { 20U, false }, { 10U, false }
+    };
     ConsensusState state;
     RoundChangeCertificate cert;
     const RoundChangeMessage m0 = { 0U, 45U, 1U, true, 0U, 333U };
@@ -541,7 +544,7 @@ static bool certified_round_transition_test(void)
     if (!consensus_prevote(&state, 0U, 333U, 4U) ||
         !consensus_prevote(&state, 1U, 333U, 4U) ||
         !consensus_prevote(&state, 2U, 333U, 4U)) return false;
-    if (!consensus_enter_precommit(&state, 333U, 4U)) return false;
+    if (!consensus_enter_precommit(&state, 333U, validators, 4U)) return false;
     if (!consensus_round_change(&state)) return false;
     round_change_certificate_init(&cert, 45U, 1U);
     if (!round_change_add(&cert, &m0, 4U) ||
