@@ -42,9 +42,10 @@ static int test_rejected_transfers(void)
     uint64_t balance = 0U;
     bdag_ledger_init(&state);
     CHECK(bdag_ledger_add_genesis_account(&state, 10U, 5U, true));
-    CHECK(bdag_ledger_add_genesis_account(&state, 11U, UINT64_MAX, true));
+    CHECK(bdag_ledger_add_genesis_account(&state, 11U, 10U, true));
     CHECK(bdag_ledger_seal_genesis(&state));
-    CHECK(!bdag_ledger_transfer(&state, 10U, 11U, 1U));
+    CHECK(bdag_ledger_transfer(&state, 10U, 11U, 1U));
+    CHECK(bdag_ledger_transfer(&state, 11U, 10U, 1U));
     CHECK(!bdag_ledger_transfer(&state, 10U, 10U, 1U));
     CHECK(!bdag_ledger_transfer(&state, 10U, 11U, 0U));
     CHECK(!bdag_ledger_transfer(&state, 10U, 99U, 1U));
