@@ -19,8 +19,28 @@ typedef struct {
     uint8_t checkpoint_hash[32];
 } BdagHashC0Context;
 
+/* Caller-owned incremental builder state. Persist only as trusted local
+ * process state together with the matching table; not a consensus proof. */
+typedef struct {
+    uint8_t seed[32];
+    uint8_t last_block[32];
+    uint32_t next_index;
+    uint32_t block_count;
+    bool initialized;
+} BdagHashC0Builder;
+
 /* Research-only API. A smaller block_count is permitted for unit tests and
  * benchmarks; consensus parameters remain fixed by the specification. */
+bool bdaghash_c0_builder_init(const BdagHashC0Context *context,
+                              uint32_t block_count,
+                              uint8_t *table,
+                              size_t table_size,
+                              BdagHashC0Builder *builder);
+bool bdaghash_c0_builder_step(BdagHashC0Builder *builder,
+                              uint8_t *table,
+                              size_t table_size,
+                              uint32_t max_blocks);
+bool bdaghash_c0_builder_is_complete(const BdagHashC0Builder *builder);
 bool bdaghash_c0_build_table(const BdagHashC0Context *context,
                              uint32_t block_count,
                              uint8_t *table,
