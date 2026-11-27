@@ -314,6 +314,38 @@ static bool state_machine_test(void)
     return true;
 }
 
+
+static bool consensus_start_next_round(ConsensusState *state)
+{
+    if (state->phase != PHASE_ROUND_CHANGE || state->phase == PHASE_FINALIZED ||
+        state->round == UINT32_MAX) return false;
+    (void)memset(state->prevote_seen, 0, sizeof(state->prevote_seen));
+    (void)memset(state->precommit_seen, 0, sizeof(state->precommit_seen));
+    (void)memset(state->prevote_value, 0, sizeof(state->prevote_value));
+    (void)memset(state->precommit_value, 0, sizeof(state->precommit_value));
+    state->proposal = 0U;
+    state->phase = PHASE_PROPOSE;
+    return true;
+}
+
+static bool round_change_lock_safety_test(void)
+{
+    ConsensusState state;
+    consensus_init(&state, 43U);
+    if (!consensus_propose(&state, 111U)) return false;
+    if (!consensus_prevote(&state, 0U, 111U, 4U)) return false;
+    if (!consensus_prevote(&state, 1U, 111U, 4U)) return false;
+    if (!consensus_prevote(&state, 2U, 111U, 4U)) return false;
+    if (!consensus_enter_precommit(&state, 111U, 4U)) return false;
+    if (!consensus_round_change(&state)) return false;
+    if (!consensus_start_next_round(&state)) return false;
+    if (state.round != 1U || !state.locked || state.locked_value != 111U) return false;
+    if (!consensus_propose(&state, 222U)) return false;
+    if (consensus_prevote(&state, 0U, 222U, 4U)) return false;
+    if (!consensus_prevote(&state, 0U, 111U, 4U)) return false;
+    return true;
+}
+
 static bool run_tests(void)
 {
     const DagBlock blocks[] = {
@@ -338,6 +370,7 @@ static bool run_tests(void)
     if (!partition_and_restart_tests()) return false;
     if (!delayed_message_and_equivocation_tests()) return false;
     if (!state_machine_test()) return false;
+    if (!round_change_lock_safety_test()) return false;
     return true;
 }
 
@@ -353,6 +386,7 @@ int main(void)
     (void)printf("PASS: >2/3 validator precommit quorum\n");
     (void)printf("PASS: stale delayed votes are ignored\n");
     (void)printf("PASS: conflicting votes from one validator are rejected\n");
+    (void)printf("PASS: round change preserves validator lock\n");
     (void)printf("PASS: propose/prevote/precommit/finalize state transitions\n");
     (void)printf("NOTE: educational model only; no cryptography, networking, or production BFT.\n");
     return 0;
