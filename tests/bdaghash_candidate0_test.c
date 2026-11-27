@@ -39,6 +39,24 @@ int main(void)
     /* Simulate a trusted local pause by snapshotting both caller-owned values. */
     (void)memcpy(resumed_table, table, bytes);
     (void)memcpy(&resumed_builder, &builder, sizeof(builder));
+    CHECK(bdaghash_c0_builder_validate(&context, &resumed_builder,
+                                       resumed_table, bytes));
+
+    /* Reject corruption in the table, builder state, and resume index. */
+    resumed_table[7U] ^= 0x01U;
+    CHECK(!bdaghash_c0_builder_validate(&context, &resumed_builder,
+                                        resumed_table, bytes));
+    resumed_table[7U] ^= 0x01U;
+    resumed_builder.last_block[0] ^= 0x01U;
+    CHECK(!bdaghash_c0_builder_validate(&context, &resumed_builder,
+                                        resumed_table, bytes));
+    resumed_builder.last_block[0] ^= 0x01U;
+    ++resumed_builder.next_index;
+    CHECK(!bdaghash_c0_builder_validate(&context, &resumed_builder,
+                                        resumed_table, bytes));
+    --resumed_builder.next_index;
+    CHECK(bdaghash_c0_builder_validate(&context, &resumed_builder,
+                                       resumed_table, bytes));
 
     while (!bdaghash_c0_builder_is_complete(&builder)) {
         CHECK(bdaghash_c0_builder_step(&builder, table, bytes, 113U));
