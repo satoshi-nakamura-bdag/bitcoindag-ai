@@ -112,6 +112,48 @@ static bool has_bft_quorum(const Validator *validators, size_t count)
     return total > 0U && votes > (total * 2U) / 3U;
 }
 
+
+static size_t quorum_count(const bool *votes, size_t count)
+{
+    size_t n = 0U;
+    size_t i;
+    for (i = 0U; i < count; ++i) if (votes[i]) ++n;
+    return n;
+}
+
+static bool equal_power_quorum(const bool *votes, size_t count)
+{
+    return count > 0U && quorum_count(votes, count) * 3U > count * 2U;
+}
+
+/* Two >2/3 quorums in a four-validator set intersect in at least two
+ * validators. With at most one Byzantine validator, the intersection
+ * contains an honest validator, which must not precommit conflicting values. */
+static bool conflicting_quorums_impossible_with_one_byzantine(void)
+{
+    const bool q_a[] = { true, true, true, false };
+    const bool q_b[] = { true, true, false, true };
+    size_t intersection = 0U;
+    size_t i;
+    for (i = 0U; i < 4U; ++i) {
+        if (q_a[i] && q_b[i]) ++intersection;
+    }
+    return equal_power_quorum(q_a, 4U) && equal_power_quorum(q_b, 4U)
+        && intersection >= 2U;
+}
+
+static bool partition_and_restart_tests(void)
+{
+    const bool partition_a[] = { true, true, false, false };
+    const bool partition_b[] = { false, false, true, true };
+    const bool after_restart[] = { true, true, true, false };
+    /* A 2/2 partition cannot finalize; after one validator recovers and
+     * rejoins, 3/4 votes can finalize. */
+    return !equal_power_quorum(partition_a, 4U)
+        && !equal_power_quorum(partition_b, 4U)
+        && equal_power_quorum(after_restart, 4U);
+}
+
 static bool run_tests(void)
 {
     const DagBlock blocks[] = {
@@ -132,6 +174,8 @@ static bool run_tests(void)
     if (!has_bft_quorum(validators, 3U)) return false;
     validators[2].precommit = false;
     if (has_bft_quorum(validators, 3U)) return false;
+    if (!conflicting_quorums_impossible_with_one_byzantine()) return false;
+    if (!partition_and_restart_tests()) return false;
     return true;
 }
 
