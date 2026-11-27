@@ -15,7 +15,7 @@ target_compile_options(bdag-simulator PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
-add_library(bdag-ledger src/ledger_state.c src/ledger_storage.c)
+add_library(bdag-ledger src/ledger_state.c src/ledger_storage.c src/ledger_file_posix.c)
 target_include_directories(bdag-ledger PUBLIC include)
 target_compile_options(bdag-ledger PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
