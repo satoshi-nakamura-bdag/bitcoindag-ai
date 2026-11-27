@@ -86,10 +86,12 @@ static int test_vote_power_bounds_and_overflow(void)
     dao_treasury_init(&treasury, UINT64_MAX);
     CHECK(dao_proposal_create(&treasury, 11U, UINT64_MAX, DAO_CATEGORY_PROTOCOL,
                               UINT64_MAX, 1U, 5000U, 3U, hash, &id));
-    CHECK(!dao_vote_cast(&treasury, id, 1U, UINT64_MAX, DAO_VOTE_FOR, 1U));
-    CHECK(dao_vote_cast(&treasury, id, 2U, UINT64_MAX - 1U, DAO_VOTE_FOR, 1U));
-    CHECK(!dao_vote_cast(&treasury, id, 3U, 2U, DAO_VOTE_FOR, 1U));
-    CHECK(!dao_treasury_execute(&treasury, id, 4U));
+    CHECK(dao_vote_cast(&treasury, id, 1U, UINT64_MAX, DAO_VOTE_FOR, 1U));
+    CHECK(!dao_vote_cast(&treasury, id, 2U, 1U, DAO_VOTE_FOR, 1U));
+    CHECK(dao_proposal_finalize(&treasury, id, UINT64_MAX, 1U));
+    CHECK(treasury.proposals[0].status == DAO_PROPOSAL_REJECTED);
+    CHECK(treasury.committed == 0U);
+    CHECK(!dao_treasury_execute(&treasury, id, UINT64_MAX));
     return 0;
 }
 
