@@ -122,7 +122,11 @@ bool bdag_ledger_load_file(const char *path, BdagLedgerState *state_out)
     bool ok = false;
 
     if (path == NULL || path[0] == '\0' || state_out == NULL) return false;
+#ifdef O_NOFOLLOW
+    fd = open(path, O_RDONLY | O_NOFOLLOW);
+#else
     fd = open(path, O_RDONLY);
+#endif
     if (fd < 0) goto cleanup;
     if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 0 ||
         (uintmax_t)st.st_size > (uintmax_t)BDAG_LEDGER_MAX_FILE_SIZE ||
