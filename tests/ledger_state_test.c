@@ -128,7 +128,9 @@ static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
     CHECK(!bdag_ledger_add_genesis_account(&state, 1U,
           BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS + 1U, false));
     CHECK(state.account_count == 0U);
-    CHECK(!bdag_ledger_encoded_size(&state, &written));
+    /* An empty, unsealed ledger is a valid initial storage state. */
+    CHECK(bdag_ledger_encoded_size(&state, &written));
+    CHECK(written == BDAG_LEDGER_STORAGE_HEADER_SIZE);
 
     /* Genesis allocations must not exceed the fixed supply in aggregate. */
     CHECK(bdag_ledger_add_genesis_account(
