@@ -190,6 +190,38 @@ static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
     return 0;
 }
 
+static int test_storage_rejects_every_truncated_prefix(void)
+{
+    BdagLedgerState source, destination;
+    uint8_t bytes[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                  (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+    size_t written = 0U, length;
+    uint64_t balance = 0U;
+
+    bdag_ledger_init(&source);
+    CHECK(bdag_ledger_add_genesis_account(&source, 10U, 100U, false));
+    CHECK(bdag_ledger_add_genesis_account(&source, 20U, 200U, true));
+    CHECK(bdag_ledger_seal_genesis(&source));
+    CHECK(bdag_ledger_encode(&source, bytes, sizeof(bytes), &written));
+
+    for (length = 0U; length < written; ++length) {
+        bdag_ledger_init(&destination);
+        CHECK(bdag_ledger_add_genesis_account(&destination, 77U, 55U, false));
+        CHECK(!bdag_ledger_decode(bytes, length, &destination));
+        CHECK(destination.account_count == 1U);
+        CHECK(destination.accounts[0].account_id == 77U);
+        CHECK(bdag_ledger_get_balance(&destination, 77U, &balance));
+        CHECK(balance == 55U);
+    }
+
+    bdag_ledger_init(&destination);
+    CHECK(bdag_ledger_add_genesis_account(&destination, 77U, 55U, false));
+    CHECK(!bdag_ledger_decode(bytes, written + 1U, &destination));
+    CHECK(destination.account_count == 1U);
+    CHECK(destination.accounts[0].account_id == 77U);
+    return 0;
+}
+
 static int test_posix_file_persistence(void)
 {
     BdagLedgerState original, restored, invalid;
@@ -488,7 +520,7 @@ int main(int argc, char **argv)
     CHECK(test_genesis_and_transfer() == 0);
     CHECK(test_rejected_transfers() == 0);
     CHECK(test_canonical_storage_round_trip() == 0);
-    CHECK(test_storage_rejects_malformed_data() == 0);
+    CHECK(test_storage_rejects_malformed_data() == 0);\n    CHECK(test_storage_rejects_every_truncated_prefix() == 0);
     CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
     CHECK(test_posix_file_persistence() == 0);
     CHECK(test_posix_rejects_oversized_and_symlink_inputs() == 0);
