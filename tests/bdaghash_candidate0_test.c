@@ -17,7 +17,9 @@ int main(void)
     const uint32_t blocks = 4096U;
     const size_t bytes = (size_t)blocks * BDAGHASH_C0_BLOCK_BYTES;
     uint8_t *table = (uint8_t *)malloc(bytes);
+    uint8_t *reference_table = (uint8_t *)malloc(bytes);
     CHECK(table != NULL);
+    CHECK(reference_table != NULL);
     (void)memset(&context, 0x42, sizeof(context));
     (void)memset(payout, 0x19, sizeof(payout));
 
@@ -25,19 +27,24 @@ int main(void)
     CHECK(!bdaghash_c0_build_table(&context, blocks, table, bytes - 1U));
     CHECK(bdaghash_c0_builder_init(&context, blocks, table, bytes, &builder));
     CHECK(!bdaghash_c0_builder_is_complete(&builder));
+    CHECK(bdaghash_c0_builder_step(&builder, table, bytes, 0U));
+    CHECK(!bdaghash_c0_builder_is_complete(&builder));
     CHECK(bdaghash_c0_builder_step(&builder, table, bytes, 17U));
     CHECK(!bdaghash_c0_builder_is_complete(&builder));
     while (!bdaghash_c0_builder_is_complete(&builder)) {
         CHECK(bdaghash_c0_builder_step(&builder, table, bytes, 113U));
     }
     CHECK(bdaghash_c0_builder_is_complete(&builder));
+    CHECK(bdaghash_c0_build_table(&context, blocks, reference_table, bytes));
+    CHECK(memcmp(table, reference_table, bytes) == 0);
     CHECK(bdaghash_c0_digest(&context, payout, 7U, table, blocks, digest_a));
     CHECK(bdaghash_c0_digest(&context, payout, 7U, table, blocks, digest_b));
     CHECK(memcmp(digest_a, digest_b, sizeof(digest_a)) == 0);
     CHECK(bdaghash_c0_digest(&context, payout, 8U, table, blocks, digest_b));
     CHECK(memcmp(digest_a, digest_b, sizeof(digest_a)) != 0);
 
+    free(reference_table);
     free(table);
-    (void)puts("BDAGHASH Candidate-0 incremental builder tests passed.");
+    (void)puts("BDAGHASH Candidate-0 incremental equivalence tests passed.");
     return 0;
 }
