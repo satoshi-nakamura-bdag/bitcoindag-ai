@@ -43,6 +43,10 @@ bool bdag_ledger_encode(const BdagLedgerState *state, uint8_t *buffer,
 bool bdag_ledger_decode(const uint8_t *buffer, size_t length,
                         BdagLedgerState *state_out);
 
+/* POSIX/Linux/Android file persistence. Files are private (0600) and atomically replaced. */
+bool bdag_ledger_save_file(const char *path, const BdagLedgerState *state);
+bool bdag_ledger_load_file(const char *path, BdagLedgerState *state_out);
+
 bool bdag_ledger_transfer(BdagLedgerState *state,
                           uint64_t from_account_id,
                           uint64_t to_account_id,
