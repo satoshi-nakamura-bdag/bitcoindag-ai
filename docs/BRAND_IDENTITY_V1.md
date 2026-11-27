@@ -4,7 +4,7 @@
 
 The project owner approved the supplied gold coin artwork as the **official preliminary logo** for BitcoinDAG AI (BDAG) on 27 November 2026.
 
-This is an identity decision, not a claim that the image file has already been committed to the source repository. The original image asset must be added separately before using a repository-relative image embed.
+The approved PNG artwork is now committed at the repository root as `ff86f653-0571-4f9f-858d-80f753d0813c.png` and embedded in the project README.
 
 ## Identity elements
 
@@ -34,7 +34,7 @@ Do not redraw, distort, or alter the approved master artwork without project-own
 ## Status and limitations
 
 - Logo selection: approved as preliminary official identity.
-- Binary master asset in this repository: pending addition.
+- Binary master asset in this repository: committed as PNG.
 - Compact icon and transparent variants: not yet created.
 - Trademark clearance, originality review, and legal rights review: not yet completed.
 
