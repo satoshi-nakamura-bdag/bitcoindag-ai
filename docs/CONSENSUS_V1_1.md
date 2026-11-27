@@ -28,6 +28,22 @@ A mining proof must bind the chain ID, protocol version, epoch, miner payout ide
 
 The exact BDAGHASH construction, target adjustment, energy profile, ASIC-resistance claims, and work-receipt format remain open. No claim of zero CPU use is permitted.
 
+#### Mobile-first mining requirement (priority)
+
+BDAGHASH must be designed and benchmarked for low-end mobile devices as a first-class requirement, not as an optional optimization.
+
+- **Lite is the default mode** on supported mobile clients. It must use a conservative, configurable CPU and memory budget.
+- Background mining may run only with explicit user opt-in and only within operating-system background-execution rules. The client must not attempt to bypass platform power or thermal controls.
+- Mining must automatically pause when the device exceeds a configured thermal limit, enters a critical battery state, or reaches the user's battery threshold. It must resume only when conditions are safe and the user's settings permit it.
+- Balanced and Performance modes may be offered as opt-in choices, but must never silently override Lite or the user's limits.
+- The client must expose mining status, estimated resource use, pause reason, and controls to stop mining immediately.
+- Work difficulty and reward accounting must remain protocol-verifiable and deterministic. Device class must not create an unbounded reward advantage; any normalization or participation policy must be specified before launch.
+- Acceptance requires repeatable benchmarks on representative low-end Android and iPhone devices, including CPU, peak memory, battery drain, thermal behavior, background suspension, and recovery after interruption.
+- No promise of zero CPU use, zero battery use, or support for every old phone is permitted. Minimum supported device profiles and measurable resource budgets must be published after testing.
+
+This mobile-first requirement is a design priority; it is not yet implemented or benchmarked.
+
+
 ### 2.2 DAG peers and block producers
 
 Any peer may relay valid blocks. A candidate block is not trusted because its producer is known or popular. Every node independently checks canonical encoding and size limits; parent references and ancestry rules; transaction syntax, signatures, input availability, duplicate-spend constraints against the applicable branch context; work proof validity and epoch rules; and protocol resource limits.
