@@ -5,35 +5,54 @@
 </p>
 
 <p align="center"><strong>Fast · Secure · Scalable</strong></p>
+<p align="center"><strong>Power to the Network. Opportunity for Everyone.</strong></p>
 
-An independent hybrid BlockDAG cryptocurrency protocol project, targeting a C17 core.
+An independent digital currency network project based on a proposed hybrid BlockDAG architecture.
 
-> **Development status:** early scaffold. The protocol is under design. Mining, networking, wallet functionality, and consensus are not implemented. This repository is not mainnet software.
+> **Development status:** early scaffold. The protocol is under design. Consensus, networking, BDAGHASH, and wallet functionality are not production-ready. This repository is not mainnet software.
+
+## Our vision
+
+BitcoinDAG AI aims to move beyond mining models in which access to industrial-scale computing hardware can create barriers to participation and concentrate influence among large operators.
+
+We are designing toward a network whose security and operation depend on transparent protocol rules, broad participation, and carefully designed incentives—not an arms race in specialized mining equipment.
+
+Rather than asking ordinary phones and personal computers to compete in conventional high-power mining, the design direction combines a hybrid BlockDAG architecture with a separate validator-based DAG-BFT finality layer and a planned BDAGHASH contribution and rewards framework.
+
+Our ambition extends beyond a digital currency: we aim to build an independent network, accessible participation infrastructure, dedicated wallets, network services, and an open ecosystem for developers and users.
+
+**Our principles:** decentralization, accessibility, security, scarcity, transparency, and responsible off-chain AI.
+
+Read the full [Project Vision V1](docs/PROJECT_VISION.md).
 
 ## Official project identity
 
-The gold BitcoinDAG AI coin artwork selected by the project owner is the **official preliminary project logo**. The image above is the artwork asset currently committed to this repository. It is the lead visual identity for the project and is intended for the website, documentation, wallet, and BDAGHASH applications.
+The gold BitcoinDAG AI coin artwork selected by the project owner is the **official preliminary project logo**. The image above is the artwork asset committed to this repository.
 
 - Project name: **BitcoinDAG AI**
 - Currency ticker: **BDAG**
 - Brand artwork status: **approved as the preliminary official logo**
 - Brand asset status: **PNG committed to this repository**
-- Tagline shown in the artwork: **BlockDAG · AI · Decentralized** / **Fast · Secure · Scalable**
+- Taglines: **Fast · Secure · Scalable** and **Power to the Network. Opportunity for Everyone.**
 
 See [Brand Identity V1](docs/BRAND_IDENTITY_V1.md) for usage notes.
 
-## Current direction
+## Current technical direction
 
 - Independent native network with a hybrid BlockDAG architecture.
-- Fixed maximum supply target: 21,000,000 BDAG.
+- Proposed fixed maximum supply: 21,000,000 BDAG.
 - Eight decimal places; accounting uses integer base units.
-- Proposed BDAGHASH work-contribution layer and a separate validator BFT finality layer.
+- Planned BDAGHASH contribution and rewards framework.
+- Separate validator DAG-BFT finality layer.
 - Off-chain AI tooling only; AI does not control consensus or balances.
 - Core implementation target: ISO C17.
+
+These are design targets, not claims that the corresponding production features are complete.
 
 ## Repository layout
 
 - `src/` — C17 node scaffold and future core modules.
+- `docs/PROJECT_VISION.md` — project mission, principles, and ecosystem goals.
 - `docs/PROTOCOL_V1.md` — architecture draft and open protocol decisions.
 - `docs/TOKENOMICS.md` — allocation and issuance draft.
 - `docs/CONSENSUS.md` — consensus safety requirements and unresolved choices.
@@ -56,9 +75,11 @@ Run the scaffold:
 ./build/bdag-node --version
 ```
 
-## Security
+## Security and status
 
-Do not use this scaffold to store funds or connect to a production network. Consensus, cryptography, networking, and monetary rules require implementation, extensive testing, and independent security review before any testnet or mainnet launch.
+Do not use this scaffold to store funds or connect to a production network. Consensus, cryptography, networking, wallet security, BDAGHASH, and monetary rules require implementation, extensive testing, and independent security review before any testnet or mainnet launch.
+
+The project vision describes goals and design direction. It is not a guarantee of decentralization, performance, security, financial value, exchange listing, or regulatory approval.
 
 ## License
 
