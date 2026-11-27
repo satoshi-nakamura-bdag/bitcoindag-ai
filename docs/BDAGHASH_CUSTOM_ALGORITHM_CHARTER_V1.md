@@ -1,8 +1,8 @@
-# BGAD-256 — Custom Algorithm Research Charter V1
+# BDAG-256 — Custom Algorithm Research Charter V1
 
-**Name decision:** The project owner has selected **BGAD-256** as the working name for the BitcoinDAG AI proof-of-work research program.
-**Status:** research charter and requirements; no algorithm has been cryptographically specified, implemented, benchmarked, or approved under the BGAD-256 name.
-**ASIC requirement:** BGAD-256 must target strong economic resistance to specialized ASIC advantage. Absolute impossibility of ASIC implementation cannot be guaranteed.
+**Name decision:** The project owner has selected **BDAG-256** as the working name for the BitcoinDAG AI proof-of-work research program.
+**Status:** research charter and requirements; no algorithm has been cryptographically specified, implemented, benchmarked, or approved under the BDAG-256 name.
+**ASIC requirement:** BDAG-256 must target strong economic resistance to specialized ASIC advantage. Absolute impossibility of ASIC implementation cannot be guaranteed.
 
 ## 1. Mission
 
@@ -19,7 +19,7 @@ The project must not promise zero CPU/battery use, equal hash rate across device
 
 ## 2. Non-negotiable architecture boundaries
 
-1. BGAD-256 work is a mining/reward contribution only. It does not grant validator voting power and does not finalize transactions.
+1. BDAG-256 work is a mining/reward contribution only. It does not grant validator voting power and does not finalize transactions.
 2. Validators remain responsible for BFT checkpoint finality.
 3. Every node independently verifies every submitted work proof using consensus-defined rules.
 4. Android/iOS battery, temperature, CPU, memory, model, and scheduler telemetry are local scheduling inputs only; they must never affect proof validity or consensus state.
@@ -51,7 +51,7 @@ The project must not promise zero CPU/battery use, equal hash rate across device
 
 ## 3A. ASIC-resistance requirement (first-class)
 
-**Project requirement:** BGAD-256 must be designed so that purpose-built ASIC miners do not gain an overwhelming economic advantage over commodity devices. An algorithm deliberately optimized for ASIC acceleration is not acceptable.
+**Project requirement:** BDAG-256 must be designed so that purpose-built ASIC miners do not gain an overwhelming economic advantage over commodity devices. An algorithm deliberately optimized for ASIC acceleration is not acceptable.
 
 Research and testing must:
 - Prefer constructions whose cost is tied to commodity-device resources that are difficult to specialize away, such as carefully bounded memory capacity/bandwidth and irregular access patterns, while remaining within the low-end mobile profile.
@@ -95,7 +95,7 @@ Candidate families are research references only:
 
 ## 7. Current implementation status and next gate
 
-The existing **BDAGHASH Candidate-0** code and its SHA-256 domain labels are a legacy experimental prototype used to investigate one memory-table construction. They are **not** the finalized BGAD-256 algorithm, and they have not established ASIC resistance.
+The existing **BDAGHASH Candidate-0** code and its SHA-256 domain labels are a legacy experimental prototype used to investigate one memory-table construction. They are **not** the finalized BDAG-256 algorithm, and they have not established ASIC resistance.
 
 The next gate is to:
 1. preserve Candidate-0 as an isolated comparison prototype;
@@ -104,4 +104,4 @@ The next gate is to:
 4. benchmark low-end Android performance, memory, energy, and thermal behavior;
 5. reject or redesign Candidate-0 if it fails the mobile or ASIC-economic-resistance gates.
 
-No Candidate-0 or BGAD-256 code is to be integrated into consensus, mining rewards, testnet, or mainnet until formal specification, adversarial benchmarking, independent review, and cross-platform tests pass.
+No Candidate-0 or BDAG-256 code is to be integrated into consensus, mining rewards, testnet, or mainnet until formal specification, adversarial benchmarking, independent review, and cross-platform tests pass.
