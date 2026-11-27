@@ -215,6 +215,57 @@ static int test_posix_file_persistence(void)
     return 0;
 }
 
+
+static int test_posix_rejects_oversized_and_symlink_inputs(void)
+{
+    BdagLedgerState state, restored;
+    uint64_t balance = 0U;
+    char oversized_path[] = "/tmp/bdag-ledger-oversized-XXXXXX";
+    char target_path[] = "/tmp/bdag-ledger-target-XXXXXX";
+    char link_path[] = "/tmp/bdag-ledger-link-XXXXXX";
+    int fd;
+
+    bdag_ledger_init(&state);
+    CHECK(bdag_ledger_add_genesis_account(&state, 5U, 500U, false));
+    CHECK(bdag_ledger_seal_genesis(&state));
+
+    fd = mkstemp(oversized_path);
+    CHECK(fd >= 0);
+    CHECK(ftruncate(fd, (off_t)(BDAG_LEDGER_STORAGE_HEADER_SIZE +
+          (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE) + 1U)) == 0);
+    CHECK(close(fd) == 0);
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_add_genesis_account(&restored, 88U, 321U, false));
+    CHECK(!bdag_ledger_load_file(oversized_path, &restored));
+    CHECK(restored.account_count == 1U);
+    CHECK(bdag_ledger_get_balance(&restored, 88U, &balance));
+    CHECK(balance == 321U);
+    CHECK(unlink(oversized_path) == 0);
+
+    fd = mkstemp(target_path);
+    CHECK(fd >= 0);
+    CHECK(close(fd) == 0);
+    CHECK(unlink(target_path) == 0);
+    CHECK(bdag_ledger_save_file(target_path, &state));
+
+    fd = mkstemp(link_path);
+    CHECK(fd >= 0);
+    CHECK(close(fd) == 0);
+    CHECK(unlink(link_path) == 0);
+    CHECK(symlink(target_path, link_path) == 0);
+
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_add_genesis_account(&restored, 88U, 321U, false));
+    CHECK(!bdag_ledger_load_file(link_path, &restored));
+    CHECK(restored.account_count == 1U);
+    CHECK(bdag_ledger_get_balance(&restored, 88U, &balance));
+    CHECK(balance == 321U);
+
+    CHECK(unlink(link_path) == 0);
+    CHECK(unlink(target_path) == 0);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_genesis_and_transfer() == 0);
@@ -223,6 +274,7 @@ int main(void)
     CHECK(test_storage_rejects_malformed_data() == 0);
     CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
     CHECK(test_posix_file_persistence() == 0);
+    CHECK(test_posix_rejects_oversized_and_symlink_inputs() == 0);
     (void)puts("BDAG ledger state prototype tests: PASS");
     return 0;
 }
