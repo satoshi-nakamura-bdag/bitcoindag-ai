@@ -1,0 +1,150 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+
+#define MAX_BLOCKS 8U
+#define MAX_TXS 16U
+#define MAX_VALIDATORS 4U
+
+typedef struct {
+    uint32_t id;
+    uint32_t parent_a;
+    uint32_t parent_b;
+    uint32_t tx_id;
+    uint32_t spends;
+    bool valid;
+} DagBlock;
+
+typedef struct {
+    uint64_t power;
+    bool precommit;
+} Validator;
+
+static bool parent_exists(const DagBlock *blocks, size_t count, uint32_t id)
+{
+    size_t i;
+    if (id == 0U) return true;
+    for (i = 0U; i < count; ++i) {
+        if (blocks[i].id == id && blocks[i].valid) return true;
+    }
+    return false;
+}
+
+static bool block_valid(const DagBlock *blocks, size_t count, const DagBlock *b)
+{
+    if (b->id == 0U || b->parent_a == b->id || b->parent_b == b->id) return false;
+    if (!parent_exists(blocks, count, b->parent_a)) return false;
+    if (!parent_exists(blocks, count, b->parent_b)) return false;
+    return true;
+}
+
+/* Toy deterministic ordering: repeatedly choose the lowest-ID block whose
+ * parents have already been emitted. This is a simulator rule, not consensus. */
+static size_t dag_order(const DagBlock *blocks, size_t count, uint32_t *out)
+{
+    bool emitted[MAX_BLOCKS] = { false };
+    size_t produced = 0U;
+    size_t pass;
+    if (count > MAX_BLOCKS) return 0U;
+    for (pass = 0U; pass < count; ++pass) {
+        size_t i;
+        size_t best = count;
+        for (i = 0U; i < count; ++i) {
+            bool a_ready;
+            bool b_ready;
+            size_t j;
+            if (emitted[i] || !blocks[i].valid) continue;
+            a_ready = blocks[i].parent_a == 0U;
+            b_ready = blocks[i].parent_b == 0U;
+            for (j = 0U; j < produced; ++j) {
+                if (out[j] == blocks[i].parent_a) a_ready = true;
+                if (out[j] == blocks[i].parent_b) b_ready = true;
+            }
+            if (a_ready && b_ready && (best == count || blocks[i].id < blocks[best].id)) best = i;
+        }
+        if (best == count) break;
+        emitted[best] = true;
+        out[produced++] = blocks[best].id;
+    }
+    return produced;
+}
+
+static size_t unique_transactions(const DagBlock *blocks, size_t count,
+                                  const uint32_t *order, size_t order_count,
+                                  uint32_t *accepted)
+{
+    size_t n = 0U;
+    size_t i;
+    for (i = 0U; i < order_count; ++i) {
+        size_t j;
+        for (j = 0U; j < count; ++j) {
+            if (blocks[j].id != order[i]) continue;
+            if (blocks[j].tx_id == 0U) break;
+            {
+                bool conflict = false;
+                size_t k;
+                for (k = 0U; k < n; ++k) {
+                    size_t m;
+                    for (m = 0U; m < count; ++m) {
+                        if (blocks[m].tx_id == accepted[k] &&
+                            blocks[m].spends == blocks[j].spends) conflict = true;
+                    }
+                }
+                if (!conflict) accepted[n++] = blocks[j].tx_id;
+            }
+            break;
+        }
+    }
+    return n;
+}
+
+static bool has_bft_quorum(const Validator *validators, size_t count)
+{
+    uint64_t total = 0U;
+    uint64_t votes = 0U;
+    size_t i;
+    for (i = 0U; i < count; ++i) {
+        total += validators[i].power;
+        if (validators[i].precommit) votes += validators[i].power;
+    }
+    return total > 0U && votes > (total * 2U) / 3U;
+}
+
+static bool run_tests(void)
+{
+    const DagBlock blocks[] = {
+        { 10U, 0U, 0U, 100U, 7U, true },
+        { 20U, 0U, 0U, 200U, 7U, true },
+        { 30U, 10U, 20U, 300U, 9U, true }
+    };
+    uint32_t order[MAX_BLOCKS] = { 0U };
+    uint32_t accepted[MAX_TXS] = { 0U };
+    Validator validators[] = {
+        { 1U, true }, { 1U, true }, { 1U, true }
+    };
+    size_t ordered = dag_order(blocks, 3U, order);
+    size_t tx_count;
+    if (ordered != 3U || order[0] != 10U || order[1] != 20U || order[2] != 30U) return false;
+    tx_count = unique_transactions(blocks, 3U, order, ordered, accepted);
+    if (tx_count != 2U || accepted[0] != 100U || accepted[1] != 300U) return false;
+    if (!has_bft_quorum(validators, 3U)) return false;
+    validators[2].precommit = false;
+    if (has_bft_quorum(validators, 3U)) return false;
+    return true;
+}
+
+int main(void)
+{
+    if (!run_tests()) {
+        (void)fprintf(stderr, "BDAG simulator self-test: FAILED\n");
+        return 1;
+    }
+    (void)printf("BDAG consensus simulator prototype v0.1\n");
+    (void)printf("PASS: parallel DAG topological ordering\n");
+    (void)printf("PASS: deterministic conflicting-spend filtering\n");
+    (void)printf("PASS: >2/3 validator precommit quorum\n");
+    (void)printf("NOTE: educational model only; no cryptography, networking, or production BFT.\n");
+    return 0;
+}
