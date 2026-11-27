@@ -23,7 +23,7 @@ int main(int argc, char **argv)
         if (strcmp(argv[1], "--full") == 0) {
             blocks = BDAGHASH_C0_BLOCK_COUNT;
         } else if (argv[1][0] == '-') {
-            (void)fprintf(stderr, "unknown option: %s\\n", argv[1]);
+            (void)fprintf(stderr, "unknown option: %s\n", argv[1]);
             return EXIT_FAILURE;
         } else {
             char *end = NULL;
