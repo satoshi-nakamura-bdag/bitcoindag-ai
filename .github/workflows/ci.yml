@@ -5,6 +5,13 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      full_benchmark:
+        description: "Run the full 32 MiB BDAG-256 Candidate-0 host benchmark"
+        required: true
+        default: false
+        type: boolean
 
 jobs:
   build-and-test:
@@ -21,3 +28,10 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Benchmark smoke test
+        run: ./build/bdaghash-candidate0-bench
+
+      - name: Full 32 MiB benchmark
+        if: github.event_name == 'workflow_dispatch' && inputs.full_benchmark
+        run: ./build/bdaghash-candidate0-bench --full
