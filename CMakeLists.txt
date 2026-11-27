@@ -5,22 +5,29 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-add_executable(bdag-node
-    src/main.c
-)
-
+add_executable(bdag-node src/main.c)
 target_compile_options(bdag-node PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
-add_executable(bdag-simulator
-    sim/simulator.c
+add_executable(bdag-simulator sim/simulator.c)
+target_compile_options(bdag-simulator PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
-target_compile_options(bdag-simulator PRIVATE
+add_library(bdag-dao-treasury src/dao_treasury.c)
+target_include_directories(bdag-dao-treasury PUBLIC include)
+target_compile_options(bdag-dao-treasury PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(dao-treasury-tests tests/dao_treasury_test.c)
+target_link_libraries(dao-treasury-tests PRIVATE bdag-dao-treasury)
+target_compile_options(dao-treasury-tests PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
 enable_testing()
 add_test(NAME node_smoke_test COMMAND bdag-node --version)
 add_test(NAME consensus_simulator_test COMMAND bdag-simulator)
+add_test(NAME dao_treasury_test COMMAND dao-treasury-tests)
