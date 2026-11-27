@@ -346,6 +346,109 @@ static bool round_change_lock_safety_test(void)
     return true;
 }
 
+
+typedef struct {
+    unsigned validator_id;
+    unsigned height;
+    unsigned target_round;
+    bool has_lock;
+    unsigned locked_round;
+    unsigned locked_value;
+} RoundChangeMessage;
+
+typedef struct {
+    unsigned height;
+    unsigned target_round;
+    bool seen[MAX_VALIDATORS];
+    RoundChangeMessage messages[MAX_VALIDATORS];
+    size_t count;
+} RoundChangeCertificate;
+
+static void round_change_certificate_init(RoundChangeCertificate *cert,
+                                          unsigned height, unsigned target_round)
+{
+    (void)memset(cert, 0, sizeof(*cert));
+    cert->height = height;
+    cert->target_round = target_round;
+}
+
+static bool round_change_add(RoundChangeCertificate *cert,
+                             const RoundChangeMessage *message,
+                             size_t validator_count)
+{
+    if (validator_count == 0U || validator_count > MAX_VALIDATORS ||
+        message->validator_id >= validator_count ||
+        message->height != cert->height ||
+        message->target_round != cert->target_round) return false;
+    if (message->has_lock && (message->locked_value == 0U ||
+        message->locked_round >= message->target_round)) return false;
+    if (cert->seen[message->validator_id]) {
+        const RoundChangeMessage *old = &cert->messages[message->validator_id];
+        return old->has_lock == message->has_lock &&
+            old->locked_round == message->locked_round &&
+            old->locked_value == message->locked_value;
+    }
+    cert->seen[message->validator_id] = true;
+    cert->messages[message->validator_id] = *message;
+    ++cert->count;
+    return true;
+}
+
+/* Require >2/3 distinct validator messages. If locks are reported, the
+ * highest locked round determines the value carried into the next round.
+ * Conflicting values at the same highest locked round invalidate the cert. */
+static bool round_change_certificate_value(const RoundChangeCertificate *cert,
+                                           size_t validator_count,
+                                           bool *has_lock, unsigned *value,
+                                           unsigned *locked_round)
+{
+    size_t i;
+    unsigned best_round = 0U;
+    unsigned best_value = 0U;
+    bool found_lock = false;
+    if (validator_count == 0U || validator_count > MAX_VALIDATORS ||
+        cert->count * 3U <= validator_count * 2U) return false;
+    for (i = 0U; i < validator_count; ++i) {
+        const RoundChangeMessage *m;
+        if (!cert->seen[i]) continue;
+        m = &cert->messages[i];
+        if (!m->has_lock) continue;
+        if (!found_lock || m->locked_round > best_round) {
+            found_lock = true;
+            best_round = m->locked_round;
+            best_value = m->locked_value;
+        } else if (m->locked_round == best_round && m->locked_value != best_value) {
+            return false;
+        }
+    }
+    *has_lock = found_lock;
+    *value = found_lock ? best_value : 0U;
+    *locked_round = found_lock ? best_round : 0U;
+    return true;
+}
+
+static bool round_change_certificate_test(void)
+{
+    RoundChangeCertificate cert;
+    bool has_lock = false;
+    unsigned value = 0U;
+    unsigned locked_round = 0U;
+    const RoundChangeMessage m0 = { 0U, 44U, 2U, true, 1U, 111U };
+    const RoundChangeMessage m1 = { 1U, 44U, 2U, true, 1U, 111U };
+    const RoundChangeMessage m2 = { 2U, 44U, 2U, false, 0U, 0U };
+    const RoundChangeMessage stale = { 3U, 44U, 1U, false, 0U, 0U };
+    const RoundChangeMessage equivocation = { 0U, 44U, 2U, true, 1U, 222U };
+    round_change_certificate_init(&cert, 44U, 2U);
+    if (!round_change_add(&cert, &m0, 4U)) return false;
+    if (!round_change_add(&cert, &m1, 4U)) return false;
+    if (round_change_certificate_value(&cert, 4U, &has_lock, &value, &locked_round)) return false;
+    if (!round_change_add(&cert, &m2, 4U)) return false;
+    if (round_change_add(&cert, &stale, 4U)) return false;
+    if (round_change_add(&cert, &equivocation, 4U)) return false;
+    if (!round_change_certificate_value(&cert, 4U, &has_lock, &value, &locked_round)) return false;
+    return has_lock && value == 111U && locked_round == 1U;
+}
+
 static bool run_tests(void)
 {
     const DagBlock blocks[] = {
@@ -371,6 +474,7 @@ static bool run_tests(void)
     if (!delayed_message_and_equivocation_tests()) return false;
     if (!state_machine_test()) return false;
     if (!round_change_lock_safety_test()) return false;
+    if (!round_change_certificate_test()) return false;
     return true;
 }
 
