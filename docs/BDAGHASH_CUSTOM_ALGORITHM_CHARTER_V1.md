@@ -1,11 +1,12 @@
-# BDAGHASH — Custom Algorithm Research Charter V1
+# BGAD-256 — Custom Algorithm Research Charter V1
 
-**Status:** research charter and requirements; no algorithm has been cryptographically specified, implemented, benchmarked, or approved.
-**Decision:** BDAGHASH is to be developed as a BitcoinDAG AI-specific proof-of-work design. Existing algorithms are research references and comparison baselines only; they are not to be adopted or renamed as BDAGHASH.
+**Name decision:** The project owner has selected **BGAD-256** as the working name for the BitcoinDAG AI proof-of-work research program.
+**Status:** research charter and requirements; no algorithm has been cryptographically specified, implemented, benchmarked, or approved under the BGAD-256 name.
+**ASIC requirement:** BGAD-256 must target strong economic resistance to specialized ASIC advantage. Absolute impossibility of ASIC implementation cannot be guaranteed.
 
 ## 1. Mission
 
-Design a proof-of-work mechanism that fits BitcoinDAG AI's hybrid BlockDAG + BFT architecture and makes meaningful participation possible on low-end Android phones and supported iPhones.
+Design a BitcoinDAG AI-specific proof-of-work construction that makes meaningful participation possible on low-end Android phones and supported iPhones, while preserving deterministic consensus and bounded verification.
 
 The design must balance:
 - low-end device CPU, memory, battery, and thermal constraints;
@@ -14,11 +15,11 @@ The design must balance:
 - resistance to replay, duplicate work, challenge manipulation, and denial-of-service;
 - transparent trade-offs between ordinary devices and specialized hardware.
 
-The project must not promise zero CPU/battery use, equal hash rate across devices, or permanent ASIC resistance.
+The project must not promise zero CPU/battery use, equal hash rate across devices, or permanent/impossible-to-break ASIC resistance.
 
 ## 2. Non-negotiable architecture boundaries
 
-1. BDAGHASH work is a mining/reward contribution only. It does not grant validator voting power and does not finalize transactions.
+1. BGAD-256 work is a mining/reward contribution only. It does not grant validator voting power and does not finalize transactions.
 2. Validators remain responsible for BFT checkpoint finality.
 3. Every node independently verifies every submitted work proof using consensus-defined rules.
 4. Android/iOS battery, temperature, CPU, memory, model, and scheduler telemetry are local scheduling inputs only; they must never affect proof validity or consensus state.
@@ -28,11 +29,11 @@ The project must not promise zero CPU/battery use, equal hash rate across device
 ## 3. Algorithm requirements
 
 ### Miner-side requirements
-- Must operate within the proposed Lite profile (48 MiB incremental memory target; CPU and energy targets in `BDAGHASH_MOBILE_PROFILE_V1.md`).
-- Must support cooperative cancellation and short bounded work slices.
-- Must avoid requiring persistent high-bandwidth storage or large precomputed datasets for Lite.
-- Must allow a low-end phone to contribute valid work without requiring it to run a validator or full node.
-- Must expose no incomplete attempt as a valid proof.
+- Target the proposed Lite profile (48 MiB incremental memory ceiling/target as specified by the mobile profile; actual RSS must be measured).
+- Support cooperative cancellation and short bounded work slices.
+- Avoid requiring persistent high-bandwidth storage or large precomputed datasets for Lite.
+- Allow a low-end phone to contribute valid work without requiring it to run a validator or full node.
+- Never expose an incomplete attempt as a valid proof.
 
 ### Verifier-side requirements
 - Verification cost and memory must be bounded independently of the claimant's device.
@@ -45,57 +46,62 @@ The project must not promise zero CPU/battery use, equal hash rate across device
 - Use established cryptographic primitives unless a new primitive is independently designed and reviewed.
 - Domain-separate all work hashes and bind all consensus-critical context.
 - Define target/difficulty adjustment and its manipulation resistance before implementation.
-- Analyze pool centralization, botnets, device farms, GPU/ASIC acceleration, time-memory trade-offs, and energy-per-proof.
+- Analyze pool centralization, botnets, device farms, GPU/FPGA/ASIC acceleration, time-memory trade-offs, and energy-per-proof.
 - Do not call a design ASIC-resistant without reproducible comparative hardware evidence and a precise threat model.
 
 ## 3A. ASIC-resistance requirement (first-class)
 
-**Project requirement:** BDAGHASH must be designed to discourage and materially limit the economic advantage of purpose-built ASIC miners. An algorithm that is deliberately optimized for ASIC acceleration is not acceptable for this project.
+**Project requirement:** BGAD-256 must be designed so that purpose-built ASIC miners do not gain an overwhelming economic advantage over commodity devices. An algorithm deliberately optimized for ASIC acceleration is not acceptable.
 
-The design research must:
+Research and testing must:
 - Prefer constructions whose cost is tied to commodity-device resources that are difficult to specialize away, such as carefully bounded memory capacity/bandwidth and irregular access patterns, while remaining within the low-end mobile profile.
-- Measure performance and energy per valid proof across low-end CPUs, mid-range CPUs, GPUs, FPGAs, and any available ASIC implementations or credible hardware estimates.
-- Evaluate whether ASICs can remove general-purpose overhead, compress or precompute state, exploit memory/compute trade-offs, or gain disproportionate efficiency through custom silicon.
-- Avoid assuming that a memory-hard label alone provides ASIC resistance; quantify memory size, bandwidth, latency, and time-memory trade-offs.
-- Keep the same consensus proof rules and target semantics across devices. Do not use device identity or unverifiable device-class claims to decide proof validity or rewards.
-- Define a published ASIC-resistance threat model and acceptance threshold before choosing the final construction.
+- Measure performance and energy per valid proof across low-end CPUs, mid-range CPUs, GPUs, FPGAs, and available ASIC implementations or credible hardware estimates.
+- Evaluate removal of general-purpose overhead, compression, precomputation, time-memory trade-offs, external DRAM/HBM, and custom silicon.
+- Never assume a memory-hard label alone proves ASIC resistance; quantify memory size, bandwidth, latency, energy, and time-memory trade-offs.
+- Keep identical consensus proof rules and target semantics across devices. Do not use device identity or unverifiable device-class claims to decide proof validity or rewards.
+- Publish the ASIC-resistance threat model and measurable acceptance threshold before choosing a final construction.
 
-**Important limitation:** No public proof-of-work algorithm can honestly be guaranteed to be impossible to implement in ASIC hardware. The engineering goal is to make ASIC specialization offer insufficient advantage to undermine broad participation, not to promise that ASICs can never exist.
+**Technical limitation:** No proof-of-work design can honestly be guaranteed impossible to implement in ASIC hardware. The achievable engineering goal is to make specialization insufficiently advantageous to undermine broad participation—not to promise that ASICs can never be built.
 
 ## 4. Research approach
 
-Do not start by inventing a new cryptographic hash permutation. Instead, research a **custom PoW construction** assembled from established, reviewed primitives and a clearly specified work relation. The novelty should initially be in the construction, challenge lifecycle, resource profile, and verification economics—not in an unaudited hash primitive.
+Do not invent a new cryptographic hash primitive. Research a custom proof-of-work construction assembled from established, reviewed primitives and a precisely specified work relation. Novelty should initially be in the construction, challenge lifecycle, resource profile, and verification economics—not in an unaudited hash primitive.
 
-Study candidate families as references:
+Candidate families are research references only:
 - compact asymmetric proof-of-work designs;
 - bounded memory/latency-oriented puzzles;
 - CPU-friendly and mobile-compatible work functions;
 - conventional hashcash-style work as a control baseline.
-
-For each candidate, document miner cost, verifier cost, memory footprint, proof size, mobile thermal behavior, acceleration gap, implementation complexity, and known attacks. Existing work is evidence for comparison, not proof that it can be copied unchanged into BDAGHASH.
 
 ## 5. Required deliverables before algorithm freeze
 
 1. Threat model and adversary capabilities.
 2. Formal work relation: public challenge, witness/solution, verification predicate, and target rule.
 3. Canonical binary encoding and domain separation.
-4. Security analysis, including replay, grinding, precomputation, parallelism, time-memory trade-offs, and specialized hardware.
+4. Security analysis: replay, grinding, precomputation, parallelism, time-memory trade-offs, and specialized hardware.
 5. Reference implementation and independent test vectors.
 6. Differential implementations or cross-platform conformance tests.
 7. Fuzzing, malformed-input tests, and verifier DoS limits.
-8. Benchmarks on low-end Android, mid-range Android, older supported iPhone, and current iPhone.
+8. Benchmarks on physical low-end Android, mid-range Android, older supported iPhone, and current iPhone.
 9. Independent cryptographic review before testnet activation.
 
 ## 6. Explicit non-goals
 
 - No claim that custom means secure.
-- No claim that phones will earn the same rewards as specialized mining hardware.
+- No promise that phones earn the same rewards as specialized mining hardware.
 - No device-specific proof validity or device-class reward multiplier.
-- No custom hash primitive without a separate cryptographic design and external review.
+- No custom hash primitive without independent cryptographic review.
 - No mainnet deployment based only on simulation or CI success.
 
-## 7. Current project decision
+## 7. Current implementation status and next gate
 
-The previous SHA-256 evaluation remains a baseline comparison only. It is **not** the selected final BDAGHASH algorithm. The Argon2 discussion is also comparative research, not a selection.
+The existing **BDAGHASH Candidate-0** code and its SHA-256 domain labels are a legacy experimental prototype used to investigate one memory-table construction. They are **not** the finalized BGAD-256 algorithm, and they have not established ASIC resistance.
 
-The next engineering step is to write a threat model and candidate scoring matrix that explicitly includes ASIC-resistance and low-end mobile constraints, then choose a construction to prototype only after both have been evaluated together.
+The next gate is to:
+1. preserve Candidate-0 as an isolated comparison prototype;
+2. implement incremental, cancellable table construction and independent test vectors;
+3. build checkpoint/recomputation and compressed/external-memory attacker benchmarks;
+4. benchmark low-end Android performance, memory, energy, and thermal behavior;
+5. reject or redesign Candidate-0 if it fails the mobile or ASIC-economic-resistance gates.
+
+No Candidate-0 or BGAD-256 code is to be integrated into consensus, mining rewards, testnet, or mainnet until formal specification, adversarial benchmarking, independent review, and cross-platform tests pass.
