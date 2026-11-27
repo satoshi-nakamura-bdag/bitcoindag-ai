@@ -3,6 +3,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 static double elapsed_seconds(struct timespec start, struct timespec end)
@@ -19,14 +20,11 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
     if (argc == 2) {
-        if (argv[1][0] == '-' && argv[1][1] == '-') {
-            if (argv[1][2] != 'f' || argv[1][3] != 'u' ||
-                argv[1][4] != 'l' || argv[1][5] != 'l' ||
-                argv[1][6] != '\0') {
-                (void)fprintf(stderr, "unknown option: %s\n", argv[1]);
-                return EXIT_FAILURE;
-            }
+        if (strcmp(argv[1], "--full") == 0) {
             blocks = BDAGHASH_C0_BLOCK_COUNT;
+        } else if (argv[1][0] == '-') {
+            (void)fprintf(stderr, "unknown option: %s\\n", argv[1]);
+            return EXIT_FAILURE;
         } else {
             char *end = NULL;
             unsigned long parsed = strtoul(argv[1], &end, 10);
