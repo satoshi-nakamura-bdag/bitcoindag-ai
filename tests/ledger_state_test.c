@@ -520,7 +520,8 @@ int main(int argc, char **argv)
     CHECK(test_genesis_and_transfer() == 0);
     CHECK(test_rejected_transfers() == 0);
     CHECK(test_canonical_storage_round_trip() == 0);
-    CHECK(test_storage_rejects_malformed_data() == 0);\n    CHECK(test_storage_rejects_every_truncated_prefix() == 0);
+    CHECK(test_storage_rejects_malformed_data() == 0);
+    CHECK(test_storage_rejects_every_truncated_prefix() == 0);
     CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
     CHECK(test_posix_file_persistence() == 0);
     CHECK(test_posix_rejects_oversized_and_symlink_inputs() == 0);
