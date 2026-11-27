@@ -15,6 +15,32 @@ static DaoProposal *find_proposal(DaoTreasury *treasury, uint64_t id)
     return NULL;
 }
 
+static bool valid_category(DaoCategory category)
+{
+    switch (category) {
+    case DAO_CATEGORY_GRANTS:
+    case DAO_CATEGORY_PROTOCOL:
+    case DAO_CATEGORY_SECURITY:
+    case DAO_CATEGORY_COMMUNITY:
+    case DAO_CATEGORY_EMERGENCY:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool valid_vote_choice(DaoVoteChoice choice)
+{
+    switch (choice) {
+    case DAO_VOTE_FOR:
+    case DAO_VOTE_AGAINST:
+    case DAO_VOTE_ABSTAIN:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static bool add_u64(uint64_t a, uint64_t b, uint64_t *out)
 {
     if (out == NULL || UINT64_MAX - a < b) return false;
@@ -71,7 +97,7 @@ bool dao_proposal_create(DaoTreasury *treasury,
     DaoProposal *p = NULL;
     if (treasury == NULL || payload_hash == NULL || proposal_id == NULL ||
         recipient_id == 0U || amount == 0U || snapshot_total_power == 0U ||
-        category >= DAO_CATEGORY_COUNT || quorum_bps == 0U || quorum_bps > 10000U ||
+        !valid_category(category) || quorum_bps == 0U || quorum_bps > 10000U ||
         approval_bps == 0U || approval_bps > 10000U || voting_end_height == 0U ||
         treasury->next_proposal_id == 0U ||
         !dao_treasury_available(treasury, &available) || amount > available) {
@@ -112,7 +138,7 @@ bool dao_vote_cast(DaoTreasury *treasury,
     size_t i;
     if (p == NULL || p->status != DAO_PROPOSAL_VOTING || voter_id == 0U ||
         snapshot_power == 0U || current_height > p->voting_end_height ||
-        choice > DAO_VOTE_ABSTAIN || p->vote_count >= DAO_MAX_VOTES) {
+        !valid_vote_choice(choice) || p->vote_count >= DAO_MAX_VOTES) {
         return false;
     }
     for (i = 0U; i < p->vote_count; ++i) {
