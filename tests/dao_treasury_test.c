@@ -35,6 +35,7 @@ static int test_approved_payment_and_replay(void)
             (unsigned long long)treasury.proposals[0].votes_abstain,
             (unsigned long long)treasury.committed);
     }
+    (void)fprintf(stderr, "enum for=%d against=%d abstain=%d vote_count=%zu rec1_power=%llu rec1_choice=%d\\n", (int)DAO_VOTE_FOR, (int)DAO_VOTE_AGAINST, (int)DAO_VOTE_ABSTAIN, treasury.proposals[0].vote_count, (unsigned long long)treasury.proposals[0].votes[1].power, (int)treasury.proposals[0].votes[1].choice);
     CHECK(treasury.committed == 10000U);
     CHECK(!dao_treasury_execute(&treasury, id, 13U));
     CHECK(dao_treasury_execute(&treasury, id, 14U));
