@@ -21,7 +21,7 @@ target_compile_options(bdaghash-candidate0-tests PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
-add_executable(bdag-node src/main.c)
+add_executable(bdaghash-candidate0-bench benchmarks/bdaghash_candidate0_bench.c)\ntarget_link_libraries(bdaghash-candidate0-bench PRIVATE bdaghash-candidate0)\ntarget_compile_options(bdaghash-candidate0-bench PRIVATE\n    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>\n)\n\nadd_executable(bdag-node src/main.c)
 target_compile_options(bdag-node PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
