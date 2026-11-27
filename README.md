@@ -4,6 +4,18 @@ An independent hybrid BlockDAG cryptocurrency protocol project, targeting a C17 
 
 > **Development status:** early scaffold. The protocol is under design. Mining, networking, wallet functionality, and consensus are not implemented. This repository is not mainnet software.
 
+## Official project identity
+
+The gold BitcoinDAG AI coin artwork selected by the project owner is the **official preliminary project logo**. It is the lead visual identity for the project and is intended for the website, documentation, wallet, and BDAGHASH applications. The source artwork still needs to be added to the repository as an image asset; until then, this section records the approved identity decision and does not embed a missing file.
+
+- Project name: **BitcoinDAG AI**
+- Currency ticker: **BDAG**
+- Brand artwork status: **approved as the preliminary official logo**
+- Brand asset status: source image not yet committed to this repository
+- Tagline shown in the artwork: **BlockDAG · AI · Decentralized** / **Fast · Secure · Scalable**
+
+See [Brand Identity V1](docs/BRAND_IDENTITY_V1.md) for usage notes.
+
 ## Current direction
 
 - Independent native network with a hybrid BlockDAG architecture.
@@ -19,6 +31,7 @@ An independent hybrid BlockDAG cryptocurrency protocol project, targeting a C17 
 - `docs/PROTOCOL_V1.md` — architecture draft and open protocol decisions.
 - `docs/TOKENOMICS.md` — allocation and issuance draft.
 - `docs/CONSENSUS.md` — consensus safety requirements and unresolved choices.
+- `docs/BRAND_IDENTITY_V1.md` — approved preliminary logo and brand usage notes.
 - `tests/` — automated tests (to be expanded).
 
 ## Build
