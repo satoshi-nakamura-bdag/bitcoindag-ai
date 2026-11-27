@@ -57,47 +57,108 @@ static bool make_seed(EVP_MD_CTX *ctx,
     return sha256_parts(ctx, parts, lengths, 2U, seed);
 }
 
-bool bdaghash_c0_build_table(const BdagHashC0Context *context,
-                             uint32_t block_count,
-                             uint8_t *table,
-                             size_t table_size)
+bool bdaghash_c0_builder_init(const BdagHashC0Context *context,
+                              uint32_t block_count,
+                              uint8_t *table,
+                              size_t table_size,
+                              BdagHashC0Builder *builder)
 {
     static const uint8_t label0[] = "BDAGHASH/TABLE0/V1";
-    static const uint8_t labeln[] = "BDAGHASH/TABLE/V1";
-    uint8_t seed[32], index_le[8];
-    const uint8_t *parts[4];
-    size_t lengths[4];
-    uint32_t i;
+    const uint8_t *parts[3];
+    size_t lengths[3];
+    uint8_t index_le[8];
     EVP_MD_CTX *ctx;
     bool ok = false;
 
-    if (context == NULL || table == NULL || block_count == 0U ||
+    if (context == NULL || table == NULL || builder == NULL ||
+        block_count == 0U ||
         (size_t)block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
         table_size < (size_t)block_count * BDAGHASH_C0_BLOCK_BYTES) return false;
+
+    (void)memset(builder, 0, sizeof(*builder));
     ctx = EVP_MD_CTX_new();
     if (ctx == NULL) return false;
-    if (!make_seed(ctx, context, seed)) goto done;
+    if (!make_seed(ctx, context, builder->seed)) goto done;
 
-    parts[0] = label0; lengths[0] = sizeof(label0) - 1U;
-    parts[1] = seed; lengths[1] = sizeof(seed);
     store_le64(index_le, 0U);
+    parts[0] = label0; lengths[0] = sizeof(label0) - 1U;
+    parts[1] = builder->seed; lengths[1] = sizeof(builder->seed);
     parts[2] = index_le; lengths[2] = sizeof(index_le);
     if (!sha256_parts(ctx, parts, lengths, 3U, table)) goto done;
 
+    (void)memcpy(builder->last_block, table, BDAGHASH_C0_BLOCK_BYTES);
+    builder->block_count = block_count;
+    builder->next_index = 1U;
+    builder->initialized = true;
+    ok = true;
+done:
+    EVP_MD_CTX_free(ctx);
+    return ok;
+}
+
+bool bdaghash_c0_builder_step(BdagHashC0Builder *builder,
+                              uint8_t *table,
+                              size_t table_size,
+                              uint32_t max_blocks)
+{
+    static const uint8_t labeln[] = "BDAGHASH/TABLE/V1";
+    const uint8_t *parts[4];
+    size_t lengths[4];
+    uint8_t index_le[8], next_block[32];
+    uint32_t completed = 0U;
+    EVP_MD_CTX *ctx;
+    bool ok = false;
+
+    if (builder == NULL || table == NULL || !builder->initialized ||
+        builder->block_count == 0U ||
+        (size_t)builder->block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
+        table_size < (size_t)builder->block_count * BDAGHASH_C0_BLOCK_BYTES ||
+        builder->next_index == 0U ||
+        builder->next_index > builder->block_count) return false;
+    if (max_blocks == 0U || builder->next_index == builder->block_count) return true;
+
+    ctx = EVP_MD_CTX_new();
+    if (ctx == NULL) return false;
     parts[0] = labeln; lengths[0] = sizeof(labeln) - 1U;
-    parts[1] = seed; lengths[1] = sizeof(seed);
-    for (i = 1U; i < block_count; ++i) {
-        store_le64(index_le, (uint64_t)i);
+    parts[1] = builder->seed; lengths[1] = sizeof(builder->seed);
+
+    while (completed < max_blocks && builder->next_index < builder->block_count) {
+        const size_t offset = (size_t)builder->next_index * BDAGHASH_C0_BLOCK_BYTES;
+        store_le64(index_le, (uint64_t)builder->next_index);
         parts[2] = index_le; lengths[2] = sizeof(index_le);
-        parts[3] = table + ((size_t)i - 1U) * BDAGHASH_C0_BLOCK_BYTES;
-        lengths[3] = BDAGHASH_C0_BLOCK_BYTES;
-        if (!sha256_parts(ctx, parts, lengths, 4U,
-                          table + (size_t)i * BDAGHASH_C0_BLOCK_BYTES)) goto done;
+        parts[3] = builder->last_block; lengths[3] = sizeof(builder->last_block);
+        if (!sha256_parts(ctx, parts, lengths, 4U, next_block)) goto done;
+        (void)memcpy(table + offset, next_block, sizeof(next_block));
+        (void)memcpy(builder->last_block, next_block, sizeof(next_block));
+        ++builder->next_index;
+        ++completed;
     }
     ok = true;
 done:
     EVP_MD_CTX_free(ctx);
     return ok;
+}
+
+bool bdaghash_c0_builder_is_complete(const BdagHashC0Builder *builder)
+{
+    return builder != NULL && builder->initialized &&
+           builder->block_count != 0U &&
+           builder->next_index == builder->block_count;
+}
+
+bool bdaghash_c0_build_table(const BdagHashC0Context *context,
+                             uint32_t block_count,
+                             uint8_t *table,
+                             size_t table_size)
+{
+    BdagHashC0Builder builder;
+    if (!bdaghash_c0_builder_init(context, block_count, table, table_size, &builder))
+        return false;
+    while (!bdaghash_c0_builder_is_complete(&builder)) {
+        if (!bdaghash_c0_builder_step(&builder, table, table_size, 4096U))
+            return false;
+    }
+    return true;
 }
 
 bool bdaghash_c0_digest(const BdagHashC0Context *context,
