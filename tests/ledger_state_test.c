@@ -106,7 +106,7 @@ static int test_storage_rejects_malformed_data(void)
     bytes[0] ^= 0x01U;
     CHECK(!bdag_ledger_decode(bytes, written, &state));
     bytes[0] ^= 0x01U;
-    bytes[16U] = 0U; /* payload length no longer matches */
+    bytes[23U] = 0U; /* payload length no longer matches */
     CHECK(!bdag_ledger_decode(bytes, written, &state));
     CHECK(state.account_count == 1U);
     CHECK(state.accounts[0].account_id == 77U);
