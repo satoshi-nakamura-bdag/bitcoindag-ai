@@ -23,6 +23,7 @@ target_compile_options(bdag-ledger PRIVATE
 
 add_executable(ledger-state-tests tests/ledger_state_test.c)
 target_link_libraries(ledger-state-tests PRIVATE bdag-ledger)
+target_compile_definitions(ledger-state-tests PRIVATE _POSIX_C_SOURCE=200809L)
 target_compile_options(ledger-state-tests PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
