@@ -261,6 +261,28 @@ static int test_posix_rejects_oversized_and_symlink_inputs(void)
     CHECK(bdag_ledger_get_balance(&restored, 88U, &balance));
     CHECK(balance == 321U);
 
+    /* Saving to a symlink path must replace the link, not its target. */
+    {
+        BdagLedgerState replacement_state, target_state, link_state;
+        struct stat link_stat;
+        bdag_ledger_init(&replacement_state);
+        CHECK(bdag_ledger_add_genesis_account(&replacement_state, 6U, 600U, false));
+        CHECK(bdag_ledger_seal_genesis(&replacement_state));
+        CHECK(bdag_ledger_save_file(link_path, &replacement_state));
+        CHECK(lstat(link_path, &link_stat) == 0);
+        CHECK(S_ISREG(link_stat.st_mode));
+
+        bdag_ledger_init(&target_state);
+        CHECK(bdag_ledger_load_file(target_path, &target_state));
+        CHECK(bdag_ledger_get_balance(&target_state, 5U, &balance));
+        CHECK(balance == 500U);
+
+        bdag_ledger_init(&link_state);
+        CHECK(bdag_ledger_load_file(link_path, &link_state));
+        CHECK(bdag_ledger_get_balance(&link_state, 6U, &balance));
+        CHECK(balance == 600U);
+    }
+
     CHECK(unlink(link_path) == 0);
     CHECK(unlink(target_path) == 0);
     return 0;
