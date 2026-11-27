@@ -9,7 +9,7 @@
 #include <fcntl.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
-    (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+    (void)fprintf(stderr, "FAIL %s:%d: %s\\n", __FILE__, __LINE__, #expr); \
     return 1; \
 } } while (0)
 
@@ -151,7 +151,6 @@ static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
     return 0;
 }
 
-
 static int test_posix_file_persistence(void)
 {
     BdagLedgerState original, restored, invalid;
@@ -190,10 +189,12 @@ static int test_posix_file_persistence(void)
         CHECK(balance == 777U);
     }
 
-    /* Invalid replacement must not disturb the previously saved valid file. */
+    /* Simulate corrupted in-memory state: public Genesis APIs correctly refuse this supply. */
     bdag_ledger_init(&invalid);
-    CHECK(bdag_ledger_add_genesis_account(
-        &invalid, 1U, BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS + 1U, false));
+    invalid.accounts[0].account_id = 1U;
+    invalid.accounts[0].balance = BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS + 1U;
+    invalid.accounts[0].occupied = true;
+    invalid.account_count = 1U;
     CHECK(!bdag_ledger_save_file(path, &invalid));
     bdag_ledger_init(&restored);
     CHECK(bdag_ledger_load_file(path, &restored));
@@ -226,7 +227,6 @@ static int test_posix_file_persistence(void)
     CHECK(unlink(path) == 0);
     return 0;
 }
-
 
 static int test_posix_rejects_oversized_and_symlink_inputs(void)
 {
