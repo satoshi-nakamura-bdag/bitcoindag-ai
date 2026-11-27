@@ -8,6 +8,44 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 
+#include <errno.h>
+typedef enum { FAIL_NONE, FAIL_WRITE, FAIL_FILE_FSYNC, FAIL_RENAME, FAIL_DIR_FSYNC } FailureMode;
+static FailureMode failure_mode = FAIL_NONE;
+static unsigned int fsync_call_count = 0U;
+extern ssize_t __real_write(int fd, const void *buffer, size_t count);
+extern int __real_fsync(int fd);
+extern int __real_rename(const char *old_path, const char *new_path);
+ssize_t __wrap_write(int fd, const void *buffer, size_t count)
+{
+    if (failure_mode == FAIL_WRITE) { errno = EIO; return -1; }
+    return __real_write(fd, buffer, count);
+}
+int __wrap_fsync(int fd)
+{
+    ++fsync_call_count;
+    if ((failure_mode == FAIL_FILE_FSYNC && fsync_call_count == 1U) ||
+        (failure_mode == FAIL_DIR_FSYNC && fsync_call_count == 2U)) {
+        errno = EIO;
+        return -1;
+    }
+    return __real_fsync(fd);
+}
+int __wrap_rename(const char *old_path, const char *new_path)
+{
+    if (failure_mode == FAIL_RENAME) { errno = EIO; return -1; }
+    return __real_rename(old_path, new_path);
+}
+static void arm_failure(FailureMode mode)
+{
+    failure_mode = mode;
+    fsync_call_count = 0U;
+}
+static void clear_failure(void)
+{
+    failure_mode = FAIL_NONE;
+    fsync_call_count = 0U;
+}
+
 #define CHECK(expr) do { if (!(expr)) { \
     (void)fprintf(stderr, "FAIL %s:%d: %s\\n", __FILE__, __LINE__, #expr); \
     return 1; \
@@ -300,6 +338,60 @@ static int test_posix_rejects_oversized_and_symlink_inputs(void)
     return 0;
 }
 
+
+static int test_posix_save_failure_injection(void)
+{
+    BdagLedgerState baseline, replacement, restored;
+    uint64_t balance = 0U;
+    char path[] = "/tmp/bdag-ledger-failure-XXXXXX";
+    int fd = mkstemp(path);
+    CHECK(fd >= 0);
+    CHECK(close(fd) == 0);
+    CHECK(unlink(path) == 0);
+    bdag_ledger_init(&baseline);
+    CHECK(bdag_ledger_add_genesis_account(&baseline, 1U, 111U, false));
+    CHECK(bdag_ledger_seal_genesis(&baseline));
+    CHECK(bdag_ledger_save_file(path, &baseline));
+    bdag_ledger_init(&replacement);
+    CHECK(bdag_ledger_add_genesis_account(&replacement, 1U, 222U, false));
+    CHECK(bdag_ledger_seal_genesis(&replacement));
+
+    arm_failure(FAIL_WRITE);
+    CHECK(!bdag_ledger_save_file(path, &replacement));
+    clear_failure();
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_load_file(path, &restored));
+    CHECK(bdag_ledger_get_balance(&restored, 1U, &balance));
+    CHECK(balance == 111U);
+
+    arm_failure(FAIL_FILE_FSYNC);
+    CHECK(!bdag_ledger_save_file(path, &replacement));
+    clear_failure();
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_load_file(path, &restored));
+    CHECK(bdag_ledger_get_balance(&restored, 1U, &balance));
+    CHECK(balance == 111U);
+
+    arm_failure(FAIL_RENAME);
+    CHECK(!bdag_ledger_save_file(path, &replacement));
+    clear_failure();
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_load_file(path, &restored));
+    CHECK(bdag_ledger_get_balance(&restored, 1U, &balance));
+    CHECK(balance == 111U);
+
+    /* Rename succeeded but directory fsync failed: replacement is visible, durability uncertain. */
+    arm_failure(FAIL_DIR_FSYNC);
+    CHECK(!bdag_ledger_save_file(path, &replacement));
+    clear_failure();
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_load_file(path, &restored));
+    CHECK(bdag_ledger_get_balance(&restored, 1U, &balance));
+    CHECK(balance == 222U);
+    CHECK(unlink(path) == 0);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_genesis_and_transfer() == 0);
@@ -309,6 +401,7 @@ int main(void)
     CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
     CHECK(test_posix_file_persistence() == 0);
     CHECK(test_posix_rejects_oversized_and_symlink_inputs() == 0);
+    CHECK(test_posix_save_failure_injection() == 0);
     (void)puts("BDAG ledger state prototype tests: PASS");
     return 0;
 }
