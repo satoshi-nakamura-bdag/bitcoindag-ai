@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <sys/wait.h>
 
 #include <errno.h>
 typedef enum { FAIL_NONE, FAIL_WRITE, FAIL_FILE_FSYNC, FAIL_RENAME, FAIL_DIR_FSYNC } FailureMode;
@@ -392,8 +393,98 @@ static int test_posix_save_failure_injection(void)
     return 0;
 }
 
-int main(void)
+
+static int restart_child_write(const char *path)
 {
+    BdagLedgerState state;
+    bdag_ledger_init(&state);
+    if (!bdag_ledger_add_genesis_account(&state, 101U, 123456789U, true) ||
+        !bdag_ledger_add_genesis_account(&state, 202U, 987654321U, false) ||
+        !bdag_ledger_seal_genesis(&state) ||
+        !bdag_ledger_save_file(path, &state)) return 1;
+    return 0;
+}
+
+static int restart_child_read(const char *path)
+{
+    BdagLedgerState restored;
+    uint8_t encoded[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                    (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+    uint8_t disk[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                 (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+    size_t written = 0U;
+    uint64_t balance = 0U;
+    ssize_t n;
+    int fd;
+
+    bdag_ledger_init(&restored);
+    if (!bdag_ledger_load_file(path, &restored) ||
+        restored.account_count != 2U || !restored.genesis_sealed ||
+        !bdag_ledger_get_balance(&restored, 101U, &balance) ||
+        balance != 123456789U ||
+        !bdag_ledger_get_balance(&restored, 202U, &balance) ||
+        balance != 987654321U ||
+        !bdag_ledger_encode(&restored, encoded, sizeof(encoded), &written)) return 1;
+
+    fd = open(path, O_RDONLY);
+    if (fd < 0) return 1;
+    n = read(fd, disk, sizeof(disk));
+    if (n < 0 || (size_t)n != written) {
+        (void)close(fd);
+        return 1;
+    }
+    {
+        uint8_t extra;
+        ssize_t extra_n = read(fd, &extra, 1U);
+        if (extra_n != 0) {
+            (void)close(fd);
+            return 1;
+        }
+    }
+    if (close(fd) != 0 || memcmp(encoded, disk, written) != 0) return 1;
+    return 0;
+}
+
+static int run_restart_child(const char *executable, const char *mode,
+                             const char *path)
+{
+    pid_t child = fork();
+    int status;
+    if (child < 0) return 1;
+    if (child == 0) {
+        execl(executable, executable, mode, path, (char *)NULL);
+        _exit(127);
+    }
+    if (waitpid(child, &status, 0) != child) return 1;
+    return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+}
+
+static int test_posix_process_restart(const char *executable)
+{
+    char path[] = "/tmp/bdag-ledger-restart-XXXXXX";
+    int fd = mkstemp(path);
+    int result = 1;
+    if (fd < 0) return 1;
+    if (close(fd) != 0 || unlink(path) != 0) {
+        (void)unlink(path);
+        return 1;
+    }
+
+    /* One fresh process writes the ledger; another independently reloads it. */
+    if (run_restart_child(executable, "--restart-write", path) == 0 &&
+        run_restart_child(executable, "--restart-read", path) == 0) {
+        result = 0;
+    }
+    (void)unlink(path);
+    return result;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "--restart-write") == 0)
+        return restart_child_write(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--restart-read") == 0)
+        return restart_child_read(argv[2]);
     CHECK(test_genesis_and_transfer() == 0);
     CHECK(test_rejected_transfers() == 0);
     CHECK(test_canonical_storage_round_trip() == 0);
@@ -402,6 +493,7 @@ int main(void)
     CHECK(test_posix_file_persistence() == 0);
     CHECK(test_posix_rejects_oversized_and_symlink_inputs() == 0);
     CHECK(test_posix_save_failure_injection() == 0);
+    CHECK(test_posix_process_restart(argv[0]) == 0);
     (void)puts("BDAG ledger state prototype tests: PASS");
     return 0;
 }
