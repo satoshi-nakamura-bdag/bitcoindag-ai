@@ -124,9 +124,18 @@ static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
                   (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
     size_t written = 0U;
     bdag_ledger_init(&state);
-    CHECK(bdag_ledger_add_genesis_account(&state, 1U,
+    CHECK(!bdag_ledger_add_genesis_account(&state, 1U,
           BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS + 1U, false));
+    CHECK(state.account_count == 0U);
     CHECK(!bdag_ledger_encoded_size(&state, &written));
+
+    /* Genesis allocations must not exceed the fixed supply in aggregate. */
+    CHECK(bdag_ledger_add_genesis_account(
+        &state, 1U, BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS - 10U, false));
+    CHECK(!bdag_ledger_add_genesis_account(&state, 2U, 11U, false));
+    CHECK(state.account_count == 1U);
+    CHECK(bdag_ledger_add_genesis_account(&state, 2U, 10U, false));
+    CHECK(bdag_ledger_encoded_size(&state, &written));
     bdag_ledger_init(&state);
     CHECK(bdag_ledger_add_genesis_account(&state, 1U, 10U, false));
     CHECK(bdag_ledger_add_genesis_account(&state, 2U, 20U, false));
