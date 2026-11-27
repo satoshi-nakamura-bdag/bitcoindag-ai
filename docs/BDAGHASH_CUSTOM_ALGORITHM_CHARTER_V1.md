@@ -48,6 +48,20 @@ The project must not promise zero CPU/battery use, equal hash rate across device
 - Analyze pool centralization, botnets, device farms, GPU/ASIC acceleration, time-memory trade-offs, and energy-per-proof.
 - Do not call a design ASIC-resistant without reproducible comparative hardware evidence and a precise threat model.
 
+## 3A. ASIC-resistance requirement (first-class)
+
+**Project requirement:** BDAGHASH must be designed to discourage and materially limit the economic advantage of purpose-built ASIC miners. An algorithm that is deliberately optimized for ASIC acceleration is not acceptable for this project.
+
+The design research must:
+- Prefer constructions whose cost is tied to commodity-device resources that are difficult to specialize away, such as carefully bounded memory capacity/bandwidth and irregular access patterns, while remaining within the low-end mobile profile.
+- Measure performance and energy per valid proof across low-end CPUs, mid-range CPUs, GPUs, FPGAs, and any available ASIC implementations or credible hardware estimates.
+- Evaluate whether ASICs can remove general-purpose overhead, compress or precompute state, exploit memory/compute trade-offs, or gain disproportionate efficiency through custom silicon.
+- Avoid assuming that a memory-hard label alone provides ASIC resistance; quantify memory size, bandwidth, latency, and time-memory trade-offs.
+- Keep the same consensus proof rules and target semantics across devices. Do not use device identity or unverifiable device-class claims to decide proof validity or rewards.
+- Define a published ASIC-resistance threat model and acceptance threshold before choosing the final construction.
+
+**Important limitation:** No public proof-of-work algorithm can honestly be guaranteed to be impossible to implement in ASIC hardware. The engineering goal is to make ASIC specialization offer insufficient advantage to undermine broad participation, not to promise that ASICs can never exist.
+
 ## 4. Research approach
 
 Do not start by inventing a new cryptographic hash permutation. Instead, research a **custom PoW construction** assembled from established, reviewed primitives and a clearly specified work relation. The novelty should initially be in the construction, challenge lifecycle, resource profile, and verification economics—not in an unaudited hash primitive.
@@ -84,4 +98,4 @@ For each candidate, document miner cost, verifier cost, memory footprint, proof 
 
 The previous SHA-256 evaluation remains a baseline comparison only. It is **not** the selected final BDAGHASH algorithm. The Argon2 discussion is also comparative research, not a selection.
 
-The next engineering step is to write a threat model and candidate scoring matrix, then choose a construction to prototype only after the security and mobile constraints have been evaluated together.
+The next engineering step is to write a threat model and candidate scoring matrix that explicitly includes ASIC-resistance and low-end mobile constraints, then choose a construction to prototype only after both have been evaluated together.
