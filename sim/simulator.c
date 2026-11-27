@@ -338,7 +338,7 @@ static bool consensus_round_change(ConsensusState *state)
 static bool state_machine_test(void)
 {
     const Validator validators[] = {
-        { 40U, false }, { 30U, false }, { 20U, false }, { 10U, false }
+        { 40U, false }, { 20U, false }, { 20U, false }, { 20U, false }
     };
     ConsensusState state;
     consensus_init(&state, 42U);
