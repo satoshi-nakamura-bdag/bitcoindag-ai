@@ -100,7 +100,7 @@ bool bdag_ledger_save_file(const char *path, const BdagLedgerState *state)
     if (directory_fd < 0) goto cleanup;
 
     if (rename(temporary, path) != 0) goto cleanup;
-    renamed = true;
+    renamed = true; /* Replacement is visible; durability is not yet confirmed. */
     if (fsync(directory_fd) != 0) goto cleanup;
     ok = true;
 
