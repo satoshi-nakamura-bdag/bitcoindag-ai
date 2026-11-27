@@ -6,6 +6,9 @@
 #include <stdint.h>
 
 #define BDAG_LEDGER_MAX_ACCOUNTS 1024U
+#define BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS UINT64_C(2100000000000000)
+#define BDAG_LEDGER_STORAGE_HEADER_SIZE 48U
+#define BDAG_LEDGER_STORAGE_RECORD_SIZE 24U
 
 typedef struct {
     uint64_t account_id;
@@ -20,7 +23,7 @@ typedef struct {
     bool genesis_sealed;
 } BdagLedgerState;
 
-/* In-memory C17 prototype only: no persistence, signatures, consensus proof or state root. */
+/* C17 prototype: canonical memory encoding only; no disk persistence or authentication. */
 void bdag_ledger_init(BdagLedgerState *state);
 bool bdag_ledger_add_genesis_account(BdagLedgerState *state,
                                      uint64_t account_id,
@@ -33,6 +36,13 @@ bool bdag_ledger_get_balance(const BdagLedgerState *state,
 bool bdag_ledger_is_voting_eligible(const BdagLedgerState *state,
                                     uint64_t account_id,
                                     bool *eligible);
+/* Canonical v1 encoding. Encoded bytes are not authenticated; checksum is disabled. */
+bool bdag_ledger_encoded_size(const BdagLedgerState *state, size_t *size_out);
+bool bdag_ledger_encode(const BdagLedgerState *state, uint8_t *buffer,
+                        size_t capacity, size_t *written_out);
+bool bdag_ledger_decode(const uint8_t *buffer, size_t length,
+                        BdagLedgerState *state_out);
+
 bool bdag_ledger_transfer(BdagLedgerState *state,
                           uint64_t from_account_id,
                           uint64_t to_account_id,
