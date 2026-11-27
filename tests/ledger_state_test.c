@@ -1,7 +1,8 @@
 #include "ledger_state.h"
 
 #include <stdio.h>
-#include <stdint.h>\n#include <string.h>
+#include <stdint.h>
+#include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
     (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
@@ -137,7 +138,10 @@ static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
 int main(void)
 {
     CHECK(test_genesis_and_transfer() == 0);
-    CHECK(test_rejected_transfers() == 0);\n    CHECK(test_canonical_storage_round_trip() == 0);\n    CHECK(test_storage_rejects_malformed_data() == 0);\n    CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
+    CHECK(test_rejected_transfers() == 0);
+    CHECK(test_canonical_storage_round_trip() == 0);
+    CHECK(test_storage_rejects_malformed_data() == 0);
+    CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
     (void)puts("BDAG ledger state prototype tests: PASS");
     return 0;
 }
