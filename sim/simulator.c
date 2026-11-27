@@ -191,6 +191,129 @@ static bool delayed_message_and_equivocation_tests(void)
     return seen[0] == 900;
 }
 
+
+typedef enum {
+    PHASE_PROPOSE = 0,
+    PHASE_PREVOTE,
+    PHASE_PRECOMMIT,
+    PHASE_FINALIZED,
+    PHASE_ROUND_CHANGE
+} ConsensusPhase;
+
+typedef struct {
+    unsigned height;
+    unsigned round;
+    unsigned proposal;
+    unsigned locked_value;
+    bool locked;
+    ConsensusPhase phase;
+    bool prevote_seen[MAX_VALIDATORS];
+    bool precommit_seen[MAX_VALIDATORS];
+    unsigned prevote_value[MAX_VALIDATORS];
+    unsigned precommit_value[MAX_VALIDATORS];
+} ConsensusState;
+
+static void consensus_init(ConsensusState *state, unsigned height)
+{
+    (void)memset(state, 0, sizeof(*state));
+    state->height = height;
+    state->phase = PHASE_PROPOSE;
+}
+
+static bool consensus_propose(ConsensusState *state, unsigned value)
+{
+    if (state->phase != PHASE_PROPOSE || value == 0U) return false;
+    state->proposal = value;
+    state->phase = PHASE_PREVOTE;
+    return true;
+}
+
+static bool consensus_prevote(ConsensusState *state, unsigned validator,
+                              unsigned value, size_t validator_count)
+{
+    if (validator >= validator_count || validator_count > MAX_VALIDATORS) return false;
+    if (state->phase != PHASE_PREVOTE || value == 0U) return false;
+    if (state->prevote_seen[validator]) return state->prevote_value[validator] == value;
+    if (state->locked && value != state->locked_value) return false;
+    state->prevote_seen[validator] = true;
+    state->prevote_value[validator] = value;
+    return true;
+}
+
+static bool consensus_enter_precommit(ConsensusState *state, unsigned value,
+                                      size_t validator_count)
+{
+    size_t i;
+    size_t votes = 0U;
+    if (state->phase != PHASE_PREVOTE || validator_count == 0U ||
+        validator_count > MAX_VALIDATORS || value == 0U) return false;
+    for (i = 0U; i < validator_count; ++i) {
+        if (state->prevote_seen[i] && state->prevote_value[i] == value) ++votes;
+    }
+    if (votes * 3U <= validator_count * 2U) return false;
+    state->locked = true;
+    state->locked_value = value;
+    state->phase = PHASE_PRECOMMIT;
+    return true;
+}
+
+static bool consensus_precommit(ConsensusState *state, unsigned validator,
+                                unsigned value, size_t validator_count)
+{
+    if (validator >= validator_count || validator_count > MAX_VALIDATORS) return false;
+    if (state->phase != PHASE_PRECOMMIT || !state->locked ||
+        value != state->locked_value) return false;
+    if (state->precommit_seen[validator])
+        return state->precommit_value[validator] == value;
+    state->precommit_seen[validator] = true;
+    state->precommit_value[validator] = value;
+    return true;
+}
+
+static bool consensus_finalize(ConsensusState *state, unsigned value,
+                               size_t validator_count)
+{
+    size_t i;
+    size_t votes = 0U;
+    if (state->phase != PHASE_PRECOMMIT || !state->locked ||
+        value != state->locked_value || validator_count == 0U ||
+        validator_count > MAX_VALIDATORS) return false;
+    for (i = 0U; i < validator_count; ++i) {
+        if (state->precommit_seen[i] && state->precommit_value[i] == value) ++votes;
+    }
+    if (votes * 3U <= validator_count * 2U) return false;
+    state->phase = PHASE_FINALIZED;
+    return true;
+}
+
+static bool consensus_round_change(ConsensusState *state)
+{
+    if (state->phase == PHASE_FINALIZED || state->round == UINT32_MAX) return false;
+    ++state->round;
+    state->phase = PHASE_ROUND_CHANGE;
+    return true;
+}
+
+static bool state_machine_test(void)
+{
+    ConsensusState state;
+    consensus_init(&state, 42U);
+    if (!consensus_propose(&state, 777U)) return false;
+    if (!consensus_prevote(&state, 0U, 777U, 4U)) return false;
+    if (!consensus_prevote(&state, 1U, 777U, 4U)) return false;
+    if (consensus_enter_precommit(&state, 777U, 4U)) return false;
+    if (!consensus_prevote(&state, 2U, 777U, 4U)) return false;
+    if (!consensus_enter_precommit(&state, 777U, 4U)) return false;
+    if (!consensus_precommit(&state, 0U, 777U, 4U)) return false;
+    if (!consensus_precommit(&state, 1U, 777U, 4U)) return false;
+    if (consensus_finalize(&state, 777U, 4U)) return false;
+    if (!consensus_precommit(&state, 2U, 777U, 4U)) return false;
+    if (!consensus_finalize(&state, 777U, 4U)) return false;
+    if (state.phase != PHASE_FINALIZED) return false;
+    if (consensus_round_change(&state)) return false;
+    return true;
+}
+
 static bool run_tests(void)
 {
     const DagBlock blocks[] = {
@@ -214,6 +337,7 @@ static bool run_tests(void)
     if (!conflicting_quorums_impossible_with_one_byzantine()) return false;
     if (!partition_and_restart_tests()) return false;
     if (!delayed_message_and_equivocation_tests()) return false;
+    if (!state_machine_test()) return false;
     return true;
 }
 
@@ -229,6 +353,7 @@ int main(void)
     (void)printf("PASS: >2/3 validator precommit quorum\n");
     (void)printf("PASS: stale delayed votes are ignored\n");
     (void)printf("PASS: conflicting votes from one validator are rejected\n");
+    (void)printf("PASS: propose/prevote/precommit/finalize state transitions\n");
     (void)printf("NOTE: educational model only; no cryptography, networking, or production BFT.\n");
     return 0;
 }
