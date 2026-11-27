@@ -120,6 +120,29 @@ static bool has_bft_quorum(const Validator *validators, size_t count)
     return votes > threshold;
 }
 
+static bool has_weighted_value_quorum(const Validator *validators,
+                                         const bool *seen,
+                                         const unsigned *values,
+                                         size_t count, unsigned target)
+{
+    uint64_t total = 0U;
+    uint64_t votes = 0U;
+    uint64_t threshold;
+    size_t i;
+    if (count == 0U || count > MAX_VALIDATORS) return false;
+    for (i = 0U; i < count; ++i) {
+        if (UINT64_MAX - total < validators[i].power) return false;
+        total += validators[i].power;
+        if (seen[i] && values[i] == target) {
+            if (UINT64_MAX - votes < validators[i].power) return false;
+            votes += validators[i].power;
+        }
+    }
+    if (total == 0U) return false;
+    threshold = (total / 3U) * 2U + ((total % 3U) * 2U) / 3U;
+    return votes > threshold;
+}
+
 static bool weighted_quorum_tests(void)
 {
     const Validator below[] = { { 6U, true }, { 4U, false } };
@@ -266,16 +289,12 @@ static bool consensus_prevote(ConsensusState *state, unsigned validator,
 }
 
 static bool consensus_enter_precommit(ConsensusState *state, unsigned value,
-                                      size_t validator_count)
+                                      const Validator *validators, size_t validator_count)
 {
-    size_t i;
-    size_t votes = 0U;
     if (state->phase != PHASE_PREVOTE || validator_count == 0U ||
         validator_count > MAX_VALIDATORS || value == 0U) return false;
-    for (i = 0U; i < validator_count; ++i) {
-        if (state->prevote_seen[i] && state->prevote_value[i] == value) ++votes;
-    }
-    if (votes * 3U <= validator_count * 2U) return false;
+    if (!has_weighted_value_quorum(validators, state->prevote_seen,
+                                   state->prevote_value, validator_count, value)) return false;
     state->locked = true;
     state->locked_value = value;
     state->locked_round = state->round;
@@ -297,17 +316,13 @@ static bool consensus_precommit(ConsensusState *state, unsigned validator,
 }
 
 static bool consensus_finalize(ConsensusState *state, unsigned value,
-                               size_t validator_count)
+                               const Validator *validators, size_t validator_count)
 {
-    size_t i;
-    size_t votes = 0U;
     if (state->phase != PHASE_PRECOMMIT || !state->locked ||
         value != state->locked_value || validator_count == 0U ||
         validator_count > MAX_VALIDATORS) return false;
-    for (i = 0U; i < validator_count; ++i) {
-        if (state->precommit_seen[i] && state->precommit_value[i] == value) ++votes;
-    }
-    if (votes * 3U <= validator_count * 2U) return false;
+    if (!has_weighted_value_quorum(validators, state->precommit_seen,
+                                   state->precommit_value, validator_count, value)) return false;
     state->phase = PHASE_FINALIZED;
     return true;
 }
@@ -322,17 +337,20 @@ static bool consensus_round_change(ConsensusState *state)
 
 static bool state_machine_test(void)
 {
+    const Validator validators[] = {
+        { 40U, false }, { 30U, false }, { 20U, false }, { 10U, false }
+    };
     ConsensusState state;
     consensus_init(&state, 42U);
     if (!consensus_propose(&state, 777U)) return false;
     if (!consensus_prevote(&state, 0U, 777U, 4U)) return false;
     if (!consensus_prevote(&state, 1U, 777U, 4U)) return false;
-    if (consensus_enter_precommit(&state, 777U, 4U)) return false;
+    if (consensus_enter_precommit(&state, 777U, validators, 4U)) return false;
     if (!consensus_prevote(&state, 2U, 777U, 4U)) return false;
     if (!consensus_enter_precommit(&state, 777U, 4U)) return false;
     if (!consensus_precommit(&state, 0U, 777U, 4U)) return false;
     if (!consensus_precommit(&state, 1U, 777U, 4U)) return false;
-    if (consensus_finalize(&state, 777U, 4U)) return false;
+    if (consensus_finalize(&state, 777U, validators, 4U)) return false;
     if (!consensus_precommit(&state, 2U, 777U, 4U)) return false;
     if (!consensus_finalize(&state, 777U, 4U)) return false;
     if (state.phase != PHASE_FINALIZED) return false;
@@ -356,13 +374,16 @@ static bool consensus_start_next_round(ConsensusState *state)
 
 static bool round_change_lock_safety_test(void)
 {
+    const Validator validators[] = {
+        { 40U, false }, { 30U, false }, { 20U, false }, { 10U, false }
+    };
     ConsensusState state;
     consensus_init(&state, 43U);
     if (!consensus_propose(&state, 111U)) return false;
     if (!consensus_prevote(&state, 0U, 111U, 4U)) return false;
     if (!consensus_prevote(&state, 1U, 111U, 4U)) return false;
     if (!consensus_prevote(&state, 2U, 111U, 4U)) return false;
-    if (!consensus_enter_precommit(&state, 111U, 4U)) return false;
+    if (!consensus_enter_precommit(&state, 111U, validators, 4U)) return false;
     if (!consensus_round_change(&state)) return false;
     if (!consensus_start_next_round(&state)) return false;
     if (state.round != 1U || !state.locked || state.locked_value != 111U) return false;
