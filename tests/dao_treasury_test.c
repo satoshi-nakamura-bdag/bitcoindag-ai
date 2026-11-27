@@ -77,6 +77,22 @@ static int test_pause_and_insufficient_funds(void)
     return 0;
 }
 
+static int test_invalid_enum_values(void)
+{
+    DaoTreasury treasury;
+    uint8_t hash[DAO_HASH_BYTES];
+    uint64_t id = 0U;
+    make_hash(hash);
+    dao_treasury_init(&treasury, 10000U);
+    CHECK(!dao_proposal_create(&treasury, 5U, 100U, (DaoCategory)-1,
+                               100U, 1000U, 5000U, 5U, hash, &id));
+    CHECK(dao_proposal_create(&treasury, 5U, 100U, DAO_CATEGORY_GRANTS,
+                              100U, 1000U, 5000U, 5U, hash, &id));
+    CHECK(!dao_vote_cast(&treasury, id, 1U, 10U, (DaoVoteChoice)-1, 1U));
+    CHECK(dao_vote_cast(&treasury, id, 1U, 10U, DAO_VOTE_FOR, 1U));
+    return 0;
+}
+
 static int test_vote_power_bounds_and_overflow(void)
 {
     DaoTreasury treasury;
@@ -100,6 +116,7 @@ int main(void)
     CHECK(test_approved_payment_and_replay() == 0);
     CHECK(test_duplicate_vote_and_quorum_failure() == 0);
     CHECK(test_pause_and_insufficient_funds() == 0);
+    CHECK(test_invalid_enum_values() == 0);
     CHECK(test_vote_power_bounds_and_overflow() == 0);
     (void)puts("DAO treasury prototype tests: PASS");
     return 0;
