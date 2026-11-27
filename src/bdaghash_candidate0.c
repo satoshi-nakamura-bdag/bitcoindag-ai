@@ -17,31 +17,27 @@ static void store_le64(uint8_t out[8], uint64_t value)
     for (i = 0U; i < 8U; ++i) out[i] = (uint8_t)(value >> (8U * i));
 }
 
-static bool sha256_parts(const uint8_t *const parts[],
+/* Reuse one EVP context across a whole table/walk: allocating a context for
+ * each of the million table blocks would be wasteful on low-end devices. */
+static bool sha256_parts(EVP_MD_CTX *ctx,
+                         const uint8_t *const parts[],
                          const size_t lengths[],
                          size_t count,
                          uint8_t out[32])
 {
-    EVP_MD_CTX *ctx;
     unsigned int out_len = 0U;
     size_t i;
-    bool ok = false;
-
-    ctx = EVP_MD_CTX_new();
-    if (ctx == NULL) return false;
-    if (EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) != 1) goto done;
+    if (ctx == NULL || EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) != 1) return false;
     for (i = 0U; i < count; ++i) {
-        if (lengths[i] != 0U && parts[i] == NULL) goto done;
-        if (EVP_DigestUpdate(ctx, parts[i], lengths[i]) != 1) goto done;
+        if (lengths[i] != 0U && parts[i] == NULL) return false;
+        if (EVP_DigestUpdate(ctx, parts[i], lengths[i]) != 1) return false;
     }
-    if (EVP_DigestFinal_ex(ctx, out, &out_len) != 1 || out_len != 32U) goto done;
-    ok = true;
-done:
-    EVP_MD_CTX_free(ctx);
-    return ok;
+    return EVP_DigestFinal_ex(ctx, out, &out_len) == 1 && out_len == 32U;
 }
 
-static bool make_seed(const BdagHashC0Context *context, uint8_t seed[32])
+static bool make_seed(EVP_MD_CTX *ctx,
+                      const BdagHashC0Context *context,
+                      uint8_t seed[32])
 {
     static const uint8_t label[] = "BDAGHASH/SEED/V1";
     uint8_t encoded[BDAGHASH_C0_CONTEXT_BYTES];
@@ -58,7 +54,7 @@ static bool make_seed(const BdagHashC0Context *context, uint8_t seed[32])
     if (offset != sizeof(encoded)) return false;
     parts[0] = label; lengths[0] = sizeof(label) - 1U;
     parts[1] = encoded; lengths[1] = sizeof(encoded);
-    return sha256_parts(parts, lengths, 2U, seed);
+    return sha256_parts(ctx, parts, lengths, 2U, seed);
 }
 
 bool bdaghash_c0_build_table(const BdagHashC0Context *context,
@@ -72,31 +68,36 @@ bool bdaghash_c0_build_table(const BdagHashC0Context *context,
     const uint8_t *parts[4];
     size_t lengths[4];
     uint32_t i;
+    EVP_MD_CTX *ctx;
+    bool ok = false;
 
     if (context == NULL || table == NULL || block_count == 0U ||
         (size_t)block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
-        table_size < (size_t)block_count * BDAGHASH_C0_BLOCK_BYTES ||
-        !make_seed(context, seed)) return false;
+        table_size < (size_t)block_count * BDAGHASH_C0_BLOCK_BYTES) return false;
+    ctx = EVP_MD_CTX_new();
+    if (ctx == NULL) return false;
+    if (!make_seed(ctx, context, seed)) goto done;
 
     parts[0] = label0; lengths[0] = sizeof(label0) - 1U;
     parts[1] = seed; lengths[1] = sizeof(seed);
     store_le64(index_le, 0U);
     parts[2] = index_le; lengths[2] = sizeof(index_le);
-    if (!sha256_parts(parts, lengths, 3U, table)) return false;
+    if (!sha256_parts(ctx, parts, lengths, 3U, table)) goto done;
 
     parts[0] = labeln; lengths[0] = sizeof(labeln) - 1U;
     parts[1] = seed; lengths[1] = sizeof(seed);
-    parts[3] = table; lengths[3] = BDAGHASH_C0_BLOCK_BYTES;
     for (i = 1U; i < block_count; ++i) {
         store_le64(index_le, (uint64_t)i);
         parts[2] = index_le; lengths[2] = sizeof(index_le);
         parts[3] = table + ((size_t)i - 1U) * BDAGHASH_C0_BLOCK_BYTES;
-        if (!sha256_parts(parts, lengths, 4U,
-                          table + (size_t)i * BDAGHASH_C0_BLOCK_BYTES)) {
-            return false;
-        }
+        lengths[3] = BDAGHASH_C0_BLOCK_BYTES;
+        if (!sha256_parts(ctx, parts, lengths, 4U,
+                          table + (size_t)i * BDAGHASH_C0_BLOCK_BYTES)) goto done;
     }
-    return true;
+    ok = true;
+done:
+    EVP_MD_CTX_free(ctx);
+    return ok;
 }
 
 bool bdaghash_c0_digest(const BdagHashC0Context *context,
@@ -115,16 +116,21 @@ bool bdaghash_c0_digest(const BdagHashC0Context *context,
     const uint8_t *parts[5];
     size_t lengths[5];
     uint32_t j;
+    EVP_MD_CTX *ctx;
+    bool ok = false;
 
     if (context == NULL || payout_id == NULL || table == NULL ||
-        digest == NULL || block_count == 0U || !make_seed(context, seed)) return false;
+        digest == NULL || block_count == 0U) return false;
+    ctx = EVP_MD_CTX_new();
+    if (ctx == NULL) return false;
+    if (!make_seed(ctx, context, seed)) goto done;
 
     store_le64(nonce_le, nonce);
     parts[0] = start_label; lengths[0] = sizeof(start_label) - 1U;
     parts[1] = seed; lengths[1] = sizeof(seed);
     parts[2] = payout_id; lengths[2] = 32U;
     parts[3] = nonce_le; lengths[3] = sizeof(nonce_le);
-    if (!sha256_parts(parts, lengths, 4U, state)) return false;
+    if (!sha256_parts(ctx, parts, lengths, 4U, state)) goto done;
 
     for (j = 0U; j < BDAGHASH_C0_WALK_STEPS; ++j) {
         uint64_t x;
@@ -134,7 +140,7 @@ bool bdaghash_c0_digest(const BdagHashC0Context *context,
         parts[0] = index_label; lengths[0] = sizeof(index_label) - 1U;
         parts[1] = state; lengths[1] = sizeof(state);
         parts[2] = step_le; lengths[2] = sizeof(step_le);
-        if (!sha256_parts(parts, lengths, 3U, q)) return false;
+        if (!sha256_parts(ctx, parts, lengths, 3U, q)) goto done;
         x = (uint64_t)q[0] | ((uint64_t)q[1] << 8) |
             ((uint64_t)q[2] << 16) | ((uint64_t)q[3] << 24) |
             ((uint64_t)q[4] << 32) | ((uint64_t)q[5] << 40) |
@@ -145,7 +151,7 @@ bool bdaghash_c0_digest(const BdagHashC0Context *context,
         parts[1] = state; lengths[1] = sizeof(state);
         parts[2] = word; lengths[2] = BDAGHASH_C0_BLOCK_BYTES;
         parts[3] = step_le; lengths[3] = sizeof(step_le);
-        if (!sha256_parts(parts, lengths, 4U, state)) return false;
+        if (!sha256_parts(ctx, parts, lengths, 4U, state)) goto done;
     }
 
     parts[0] = final_label; lengths[0] = sizeof(final_label) - 1U;
@@ -153,7 +159,10 @@ bool bdaghash_c0_digest(const BdagHashC0Context *context,
     parts[2] = payout_id; lengths[2] = 32U;
     parts[3] = nonce_le; lengths[3] = sizeof(nonce_le);
     parts[4] = state; lengths[4] = sizeof(state);
-    if (!sha256_parts(parts, lengths, 5U, final_digest)) return false;
+    if (!sha256_parts(ctx, parts, lengths, 5U, final_digest)) goto done;
     (void)memcpy(digest, final_digest, sizeof(final_digest));
-    return true;
+    ok = true;
+done:
+    EVP_MD_CTX_free(ctx);
+    return ok;
 }
