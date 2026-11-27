@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
     (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
@@ -135,6 +137,46 @@ static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
     return 0;
 }
 
+
+static int test_posix_file_persistence(void)
+{
+    BdagLedgerState original, restored, invalid;
+    uint64_t balance = 0U;
+    char path[] = "/tmp/bdag-ledger-test-XXXXXX";
+    int fd = mkstemp(path);
+    CHECK(fd >= 0);
+    CHECK(close(fd) == 0);
+    CHECK(unlink(path) == 0);
+
+    bdag_ledger_init(&original);
+    CHECK(bdag_ledger_add_genesis_account(&original, 42U, 123456U, true));
+    CHECK(bdag_ledger_add_genesis_account(&original, 7U, 654321U, false));
+    CHECK(bdag_ledger_seal_genesis(&original));
+    CHECK(bdag_ledger_save_file(path, &original));
+
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_add_genesis_account(&restored, 99U, 9U, false));
+    CHECK(bdag_ledger_load_file(path, &restored));
+    CHECK(restored.account_count == 2U);
+    CHECK(restored.genesis_sealed);
+    CHECK(bdag_ledger_get_balance(&restored, 42U, &balance));
+    CHECK(balance == 123456U);
+
+    /* Invalid replacement must not disturb the previously saved valid file. */
+    bdag_ledger_init(&invalid);
+    CHECK(bdag_ledger_add_genesis_account(
+        &invalid, 1U, BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS + 1U, false));
+    CHECK(!bdag_ledger_save_file(path, &invalid));
+    bdag_ledger_init(&restored);
+    CHECK(bdag_ledger_load_file(path, &restored));
+    CHECK(restored.account_count == 2U);
+    CHECK(bdag_ledger_get_balance(&restored, 7U, &balance));
+    CHECK(balance == 654321U);
+
+    CHECK(unlink(path) == 0);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_genesis_and_transfer() == 0);
@@ -142,6 +184,7 @@ int main(void)
     CHECK(test_canonical_storage_round_trip() == 0);
     CHECK(test_storage_rejects_malformed_data() == 0);
     CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
+    CHECK(test_posix_file_persistence() == 0);
     (void)puts("BDAG ledger state prototype tests: PASS");
     return 0;
 }
