@@ -41,9 +41,22 @@ bool bdag_ledger_add_genesis_account(BdagLedgerState *state,
                                      bool voting_eligible)
 {
     size_t i;
+    uint64_t total = 0U;
     if (state == NULL || state->genesis_sealed || account_id == 0U ||
         find_account(state, account_id) != NULL ||
         state->account_count >= BDAG_LEDGER_MAX_ACCOUNTS) {
+        return false;
+    }
+    /* Enforce the fixed supply at the state transition boundary, not only
+     * when serializing the ledger to disk. */
+    for (i = 0U; i < BDAG_LEDGER_MAX_ACCOUNTS; ++i) {
+        if (state->accounts[i].occupied) {
+            if (UINT64_MAX - total < state->accounts[i].balance) return false;
+            total += state->accounts[i].balance;
+        }
+    }
+    if (initial_balance > BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS ||
+        total > BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS - initial_balance) {
         return false;
     }
     for (i = 0U; i < BDAG_LEDGER_MAX_ACCOUNTS; ++i) {
