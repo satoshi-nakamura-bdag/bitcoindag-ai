@@ -9,7 +9,7 @@
 
 An independent digital currency network project based on a proposed hybrid BlockDAG architecture.
 
-> **Development status:** early scaffold. The protocol is under design. Consensus, networking, BDAGHASH, and wallet functionality are not production-ready. This repository is not mainnet software.
+> **Development status:** early scaffold. The protocol is under design. Consensus, networking, BGAD-256, and wallet functionality are not production-ready. This repository is not mainnet software.
 
 ## Our vision
 
@@ -17,7 +17,7 @@ BitcoinDAG AI aims to move beyond mining models in which access to industrial-sc
 
 We are designing toward a network whose security and operation depend on transparent protocol rules, broad participation, and carefully designed incentives—not an arms race in specialized mining equipment.
 
-Rather than asking ordinary phones and personal computers to compete in conventional high-power mining, the design direction combines a hybrid BlockDAG architecture with a separate validator-based DAG-BFT finality layer and a planned BDAGHASH contribution and rewards framework.
+Rather than asking ordinary phones and personal computers to compete in conventional high-power mining, the design direction combines a hybrid BlockDAG architecture with a separate validator-based DAG-BFT finality layer and a planned BGAD-256 proof-of-work research program.
 
 Our ambition extends beyond a digital currency: we aim to build an independent network, accessible participation infrastructure, dedicated wallets, network services, and an open ecosystem for developers and users.
 
@@ -42,21 +42,22 @@ See [Brand Identity V1](docs/BRAND_IDENTITY_V1.md) for usage notes.
 - Independent native network with a hybrid BlockDAG architecture.
 - Proposed fixed maximum supply: 21,000,000 BDAG.
 - Eight decimal places; accounting uses integer base units.
-- Planned BDAGHASH contribution and rewards framework.
+- Planned BGAD-256 proof-of-work research program, prioritizing low-end mobile devices and measurable economic resistance to ASIC specialization.
 - Separate validator DAG-BFT finality layer.
 - Off-chain AI tooling only; AI does not control consensus or balances.
 - Core implementation target: ISO C17.
 
-These are design targets, not claims that the corresponding production features are complete.
+These are design targets, not claims that the corresponding production features are complete. ASIC implementation cannot be guaranteed impossible; the project will evaluate and measure the economic advantage of specialized hardware.
 
 ## Repository layout
 
-- `src/` — C17 node scaffold and future core modules.
+- `src/` — C17 node scaffold and experimental research modules.
 - `docs/PROJECT_VISION.md` — project mission, principles, and ecosystem goals.
 - `docs/PROTOCOL_V1.md` — architecture draft and open protocol decisions.
 - `docs/TOKENOMICS.md` — allocation and issuance draft.
 - `docs/CONSENSUS.md` — consensus safety requirements and unresolved choices.
 - `docs/BRAND_IDENTITY_V1.md` — approved preliminary logo and brand usage notes.
+- `docs/BDAGHASH_CUSTOM_ALGORITHM_CHARTER_V1.md` — BGAD-256 research requirements and ASIC-resistance limits.
 - `tests/` — automated tests (to be expanded).
 
 ## Build
@@ -77,7 +78,7 @@ Run the scaffold:
 
 ## Security and status
 
-Do not use this scaffold to store funds or connect to a production network. Consensus, cryptography, networking, wallet security, BDAGHASH, and monetary rules require implementation, extensive testing, and independent security review before any testnet or mainnet launch.
+Do not use this scaffold to store funds or connect to a production network. Consensus, cryptography, networking, wallet security, BGAD-256, and monetary rules require implementation, extensive testing, and independent security review before any testnet or mainnet launch.
 
 The project vision describes goals and design direction. It is not a guarantee of decentralization, performance, security, financial value, exchange listing, or regulatory approval.
 
