@@ -40,6 +40,10 @@ bool bdaghash_c0_builder_step(BdagHashC0Builder *builder,
                               uint8_t *table,
                               size_t table_size,
                               uint32_t max_blocks);
+bool bdaghash_c0_builder_validate(const BdagHashC0Context *context,
+                                const BdagHashC0Builder *builder,
+                                const uint8_t *table,
+                                size_t table_size);
 bool bdaghash_c0_builder_is_complete(const BdagHashC0Builder *builder);
 bool bdaghash_c0_build_table(const BdagHashC0Context *context,
                              uint32_t block_count,
