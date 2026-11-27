@@ -1,7 +1,7 @@
 #include "ledger_state.h"
 
 #include <stdio.h>
-#include <stdint.h>
+#include <stdint.h>\n#include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
     (void)fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
@@ -50,10 +50,94 @@ static int test_rejected_transfers(void)
     return 0;
 }
 
+static int test_canonical_storage_round_trip(void)
+{
+    BdagLedgerState original, restored;
+    uint8_t bytes[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                  (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+    size_t needed = 0U, written = 0U;
+    uint64_t balance = 0U;
+    bool eligible = true;
+    bdag_ledger_init(&original);
+    CHECK(bdag_ledger_add_genesis_account(&original, 9U, 300U, true));
+    CHECK(bdag_ledger_add_genesis_account(&original, 2U, 700U, false));
+    CHECK(bdag_ledger_seal_genesis(&original));
+    CHECK(bdag_ledger_encoded_size(&original, &needed));
+    CHECK(needed == BDAG_LEDGER_STORAGE_HEADER_SIZE + (2U * BDAG_LEDGER_STORAGE_RECORD_SIZE));
+    CHECK(bdag_ledger_encode(&original, bytes, sizeof(bytes), &written));
+    CHECK(written == needed);
+    CHECK(bdag_ledger_decode(bytes, written, &restored));
+    CHECK(restored.account_count == 2U);
+    CHECK(restored.genesis_sealed);
+    CHECK(bdag_ledger_get_balance(&restored, 2U, &balance));
+    CHECK(balance == 700U);
+    CHECK(bdag_ledger_get_balance(&restored, 9U, &balance));
+    CHECK(balance == 300U);
+    CHECK(bdag_ledger_is_voting_eligible(&restored, 9U, &eligible));
+    CHECK(!eligible); /* legacy eligibility is deliberately not persisted */
+    {
+        uint8_t second[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                       (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+        size_t second_written = 0U;
+        CHECK(bdag_ledger_encode(&restored, second, sizeof(second), &second_written));
+        CHECK(second_written == written);
+        CHECK(memcmp(bytes, second, written) == 0);
+    }
+    return 0;
+}
+
+static int test_storage_rejects_malformed_data(void)
+{
+    BdagLedgerState state, before;
+    uint8_t bytes[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                  (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+    size_t written = 0U;
+    bdag_ledger_init(&state);
+    CHECK(bdag_ledger_add_genesis_account(&state, 1U, 100U, true));
+    CHECK(bdag_ledger_seal_genesis(&state));
+    CHECK(bdag_ledger_encode(&state, bytes, sizeof(bytes), &written));
+    bdag_ledger_init(&before);
+    CHECK(bdag_ledger_add_genesis_account(&before, 77U, 55U, false));
+    state = before;
+    CHECK(!bdag_ledger_decode(bytes, written - 1U, &state));
+    CHECK(state.account_count == 1U);
+    CHECK(state.accounts[0].account_id == 77U);
+    bytes[0] ^= 0x01U;
+    CHECK(!bdag_ledger_decode(bytes, written, &state));
+    bytes[0] ^= 0x01U;
+    bytes[16U] = 0U; /* payload length no longer matches */
+    CHECK(!bdag_ledger_decode(bytes, written, &state));
+    CHECK(state.account_count == 1U);
+    CHECK(state.accounts[0].account_id == 77U);
+    return 0;
+}
+
+static int test_storage_rejects_invalid_supply_and_duplicate_ids(void)
+{
+    BdagLedgerState state, restored;
+    uint8_t bytes[BDAG_LEDGER_STORAGE_HEADER_SIZE +
+                  (BDAG_LEDGER_MAX_ACCOUNTS * BDAG_LEDGER_STORAGE_RECORD_SIZE)];
+    size_t written = 0U;
+    bdag_ledger_init(&state);
+    CHECK(bdag_ledger_add_genesis_account(&state, 1U,
+          BDAG_LEDGER_MAX_SUPPLY_BASE_UNITS + 1U, false));
+    CHECK(!bdag_ledger_encoded_size(&state, &written));
+    bdag_ledger_init(&state);
+    CHECK(bdag_ledger_add_genesis_account(&state, 1U, 10U, false));
+    CHECK(bdag_ledger_add_genesis_account(&state, 2U, 20U, false));
+    CHECK(bdag_ledger_encode(&state, bytes, sizeof(bytes), &written));
+    /* Force the second record's ID to equal the first record's ID. */
+    memcpy(bytes + BDAG_LEDGER_STORAGE_HEADER_SIZE + BDAG_LEDGER_STORAGE_RECORD_SIZE,
+           bytes + BDAG_LEDGER_STORAGE_HEADER_SIZE, 8U);
+    bdag_ledger_init(&restored);
+    CHECK(!bdag_ledger_decode(bytes, written, &restored));
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_genesis_and_transfer() == 0);
-    CHECK(test_rejected_transfers() == 0);
+    CHECK(test_rejected_transfers() == 0);\n    CHECK(test_canonical_storage_round_trip() == 0);\n    CHECK(test_storage_rejects_malformed_data() == 0);\n    CHECK(test_storage_rejects_invalid_supply_and_duplicate_ids() == 0);
     (void)puts("BDAG ledger state prototype tests: PASS");
     return 0;
 }
