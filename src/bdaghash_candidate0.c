@@ -1,0 +1,159 @@
+#include "bdaghash_candidate0.h"
+
+#include <openssl/evp.h>
+#include <string.h>
+
+static void store_le32(uint8_t out[4], uint32_t value)
+{
+    out[0] = (uint8_t)value;
+    out[1] = (uint8_t)(value >> 8);
+    out[2] = (uint8_t)(value >> 16);
+    out[3] = (uint8_t)(value >> 24);
+}
+
+static void store_le64(uint8_t out[8], uint64_t value)
+{
+    size_t i;
+    for (i = 0U; i < 8U; ++i) out[i] = (uint8_t)(value >> (8U * i));
+}
+
+static bool sha256_parts(const uint8_t *const parts[],
+                         const size_t lengths[],
+                         size_t count,
+                         uint8_t out[32])
+{
+    EVP_MD_CTX *ctx;
+    unsigned int out_len = 0U;
+    size_t i;
+    bool ok = false;
+
+    ctx = EVP_MD_CTX_new();
+    if (ctx == NULL) return false;
+    if (EVP_DigestInit_ex(ctx, EVP_sha256(), NULL) != 1) goto done;
+    for (i = 0U; i < count; ++i) {
+        if (lengths[i] != 0U && parts[i] == NULL) goto done;
+        if (EVP_DigestUpdate(ctx, parts[i], lengths[i]) != 1) goto done;
+    }
+    if (EVP_DigestFinal_ex(ctx, out, &out_len) != 1 || out_len != 32U) goto done;
+    ok = true;
+done:
+    EVP_MD_CTX_free(ctx);
+    return ok;
+}
+
+static bool make_seed(const BdagHashC0Context *context, uint8_t seed[32])
+{
+    static const uint8_t label[] = "BDAGHASH/SEED/V1";
+    uint8_t encoded[BDAGHASH_C0_CONTEXT_BYTES];
+    const uint8_t *parts[2];
+    size_t lengths[2];
+    size_t offset = 0U;
+
+    if (context == NULL) return false;
+    (void)memcpy(encoded + offset, context->chain_id, 32U); offset += 32U;
+    store_le32(encoded + offset, context->protocol_version); offset += 4U;
+    store_le64(encoded + offset, context->epoch); offset += 8U;
+    (void)memcpy(encoded + offset, context->challenge_id, 32U); offset += 32U;
+    (void)memcpy(encoded + offset, context->checkpoint_hash, 32U); offset += 32U;
+    if (offset != sizeof(encoded)) return false;
+    parts[0] = label; lengths[0] = sizeof(label) - 1U;
+    parts[1] = encoded; lengths[1] = sizeof(encoded);
+    return sha256_parts(parts, lengths, 2U, seed);
+}
+
+bool bdaghash_c0_build_table(const BdagHashC0Context *context,
+                             uint32_t block_count,
+                             uint8_t *table,
+                             size_t table_size)
+{
+    static const uint8_t label0[] = "BDAGHASH/TABLE0/V1";
+    static const uint8_t labeln[] = "BDAGHASH/TABLE/V1";
+    uint8_t seed[32], index_le[8];
+    const uint8_t *parts[4];
+    size_t lengths[4];
+    uint32_t i;
+
+    if (context == NULL || table == NULL || block_count == 0U ||
+        (size_t)block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
+        table_size < (size_t)block_count * BDAGHASH_C0_BLOCK_BYTES ||
+        !make_seed(context, seed)) return false;
+
+    parts[0] = label0; lengths[0] = sizeof(label0) - 1U;
+    parts[1] = seed; lengths[1] = sizeof(seed);
+    store_le64(index_le, 0U);
+    parts[2] = index_le; lengths[2] = sizeof(index_le);
+    if (!sha256_parts(parts, lengths, 3U, table)) return false;
+
+    parts[0] = labeln; lengths[0] = sizeof(labeln) - 1U;
+    parts[1] = seed; lengths[1] = sizeof(seed);
+    parts[3] = table; lengths[3] = BDAGHASH_C0_BLOCK_BYTES;
+    for (i = 1U; i < block_count; ++i) {
+        store_le64(index_le, (uint64_t)i);
+        parts[2] = index_le; lengths[2] = sizeof(index_le);
+        parts[3] = table + ((size_t)i - 1U) * BDAGHASH_C0_BLOCK_BYTES;
+        if (!sha256_parts(parts, lengths, 4U,
+                          table + (size_t)i * BDAGHASH_C0_BLOCK_BYTES)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool bdaghash_c0_digest(const BdagHashC0Context *context,
+                        const uint8_t payout_id[32],
+                        uint64_t nonce,
+                        const uint8_t *table,
+                        uint32_t block_count,
+                        uint8_t digest[32])
+{
+    static const uint8_t start_label[] = "BDAGHASH/START/V1";
+    static const uint8_t index_label[] = "BDAGHASH/INDEX/V1";
+    static const uint8_t step_label[] = "BDAGHASH/STEP/V1";
+    static const uint8_t final_label[] = "BDAGHASH/FINAL/V1";
+    uint8_t seed[32], nonce_le[8], step_le[8], state[32], q[32];
+    uint8_t final_digest[32];
+    const uint8_t *parts[5];
+    size_t lengths[5];
+    uint32_t j;
+
+    if (context == NULL || payout_id == NULL || table == NULL ||
+        digest == NULL || block_count == 0U || !make_seed(context, seed)) return false;
+
+    store_le64(nonce_le, nonce);
+    parts[0] = start_label; lengths[0] = sizeof(start_label) - 1U;
+    parts[1] = seed; lengths[1] = sizeof(seed);
+    parts[2] = payout_id; lengths[2] = 32U;
+    parts[3] = nonce_le; lengths[3] = sizeof(nonce_le);
+    if (!sha256_parts(parts, lengths, 4U, state)) return false;
+
+    for (j = 0U; j < BDAGHASH_C0_WALK_STEPS; ++j) {
+        uint64_t x;
+        uint32_t index;
+        const uint8_t *word;
+        store_le64(step_le, (uint64_t)j);
+        parts[0] = index_label; lengths[0] = sizeof(index_label) - 1U;
+        parts[1] = state; lengths[1] = sizeof(state);
+        parts[2] = step_le; lengths[2] = sizeof(step_le);
+        if (!sha256_parts(parts, lengths, 3U, q)) return false;
+        x = (uint64_t)q[0] | ((uint64_t)q[1] << 8) |
+            ((uint64_t)q[2] << 16) | ((uint64_t)q[3] << 24) |
+            ((uint64_t)q[4] << 32) | ((uint64_t)q[5] << 40) |
+            ((uint64_t)q[6] << 48) | ((uint64_t)q[7] << 56);
+        index = (uint32_t)(x % (uint64_t)block_count);
+        word = table + (size_t)index * BDAGHASH_C0_BLOCK_BYTES;
+        parts[0] = step_label; lengths[0] = sizeof(step_label) - 1U;
+        parts[1] = state; lengths[1] = sizeof(state);
+        parts[2] = word; lengths[2] = BDAGHASH_C0_BLOCK_BYTES;
+        parts[3] = step_le; lengths[3] = sizeof(step_le);
+        if (!sha256_parts(parts, lengths, 4U, state)) return false;
+    }
+
+    parts[0] = final_label; lengths[0] = sizeof(final_label) - 1U;
+    parts[1] = seed; lengths[1] = sizeof(seed);
+    parts[2] = payout_id; lengths[2] = 32U;
+    parts[3] = nonce_le; lengths[3] = sizeof(nonce_le);
+    parts[4] = state; lengths[4] = sizeof(state);
+    if (!sha256_parts(parts, lengths, 5U, final_digest)) return false;
+    (void)memcpy(digest, final_digest, sizeof(final_digest));
+    return true;
+}
