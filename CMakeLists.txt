@@ -5,6 +5,22 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# Host reference backend only; mobile crypto providers will be selected per platform.
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+
+add_library(bdaghash-candidate0 src/bdaghash_candidate0.c)
+target_include_directories(bdaghash-candidate0 PUBLIC include)
+target_link_libraries(bdaghash-candidate0 PUBLIC OpenSSL::Crypto)
+target_compile_options(bdaghash-candidate0 PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdaghash-candidate0-tests tests/bdaghash_candidate0_test.c)
+target_link_libraries(bdaghash-candidate0-tests PRIVATE bdaghash-candidate0)
+target_compile_options(bdaghash-candidate0-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
 add_executable(bdag-node src/main.c)
 target_compile_options(bdag-node PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
@@ -46,6 +62,7 @@ target_compile_options(dao-treasury-tests PRIVATE
 )
 
 enable_testing()
+add_test(NAME bdaghash_candidate0_test COMMAND bdaghash-candidate0-tests)
 add_test(NAME node_smoke_test COMMAND bdag-node --version)
 add_test(NAME consensus_simulator_test COMMAND bdag-simulator)
 add_test(NAME ledger_state_test COMMAND ledger-state-tests)
