@@ -73,3 +73,28 @@ add_test(NAME node_smoke_test COMMAND bdag-node --version)
 add_test(NAME consensus_simulator_test COMMAND bdag-simulator)
 add_test(NAME ledger_state_test COMMAND ledger-state-tests)
 add_test(NAME dao_treasury_test COMMAND dao-treasury-tests)
+add_executable(bdaghash-candidate0-lite benchmarks/bdaghash_candidate0_lite.c)
+target_link_libraries(bdaghash-candidate0-lite PRIVATE bdaghash-candidate0)
+target_compile_options(bdaghash-candidate0-lite PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+add_executable(bdaghash-candidate0-batch-compare benchmarks/bdaghash_candidate0_batch_compare.c)
+target_link_libraries(bdaghash-candidate0-batch-compare PRIVATE bdaghash-candidate0)
+target_compile_options(bdaghash-candidate0-batch-compare PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+add_executable(bdaghash-candidate0-resume
+    benchmarks/bdaghash_candidate0_resume.c
+)
+target_link_libraries(bdaghash-candidate0-resume PRIVATE bdaghash-candidate0)
+target_compile_options(bdaghash-candidate0-resume PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdaghash-candidate0-disk-resume
+    benchmarks/bdaghash_candidate0_disk_resume.c
+)
+target_link_libraries(bdaghash-candidate0-disk-resume PRIVATE bdaghash-candidate0)
+target_compile_options(bdaghash-candidate0-disk-resume PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
