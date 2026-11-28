@@ -161,16 +161,16 @@ A valid transaction MUST satisfy all applicable rules:
 3. Chain ID matches the active network.
 4. Input count does not exceed 256, and output count does not exceed 256.
 5. The complete serialized transaction, including its witness section, does not exceed 100 KiB (102,400 bytes).
-5. Every referenced UTXO exists in the applicable validation context.
-6. No input is duplicated, and inputs follow the strict canonical ordering defined in Section 6.
-7. No input has already been spent.
-8. Every input has a valid Ed25519 signature.
-9. Every public-key commitment matches the referenced output.
-10. Every output amount is nonzero.
-11. Input and output sums do not overflow.
-12. Total output value does not exceed total input value.
-13. The fee is calculated deterministically as input value minus output value.
-14. All monetary limits are respected.
+6. Every referenced UTXO exists in the applicable validation context.
+7. No input is duplicated, and inputs follow the strict canonical ordering defined in Section 6.
+8. No input has already been spent.
+9. Every input has a valid Ed25519 signature.
+10. Every public-key commitment matches the referenced output.
+11. Every output amount is nonzero.
+12. Input and output sums do not overflow.
+13. Total output value does not exceed total input value.
+14. The fee is calculated deterministically as input value minus output value.
+15. All monetary limits are respected.
 
 Invalid transactions MUST NOT modify ledger state.
 
