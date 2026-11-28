@@ -106,6 +106,8 @@ static bool has_bft_quorum(const Validator *validators, size_t count)
     uint64_t votes = 0U;
     uint64_t threshold;
     size_t i;
+    if (validators == NULL || count == 0U || count > MAX_VALIDATORS)
+        return false;
     for (i = 0U; i < count; ++i) {
         if (UINT64_MAX - total < validators[i].power) return false;
         total += validators[i].power;
@@ -361,12 +363,16 @@ static bool state_machine_test(void)
 
 static bool consensus_start_next_round(ConsensusState *state)
 {
-    if (state->phase != PHASE_ROUND_CHANGE || state->phase == PHASE_FINALIZED ||
-        state->round == UINT32_MAX) return false;
+    if (state == NULL ||
+        state->phase != PHASE_ROUND_CHANGE ||
+        state->round == UINT32_MAX)
+        return false;
+
     (void)memset(state->prevote_seen, 0, sizeof(state->prevote_seen));
     (void)memset(state->precommit_seen, 0, sizeof(state->precommit_seen));
     (void)memset(state->prevote_value, 0, sizeof(state->prevote_value));
     (void)memset(state->precommit_value, 0, sizeof(state->precommit_value));
+
     state->proposal = 0U;
     state->phase = PHASE_PROPOSE;
     return true;
@@ -414,27 +420,43 @@ typedef struct {
 static void round_change_certificate_init(RoundChangeCertificate *cert,
                                           unsigned height, unsigned target_round)
 {
+    if (cert == NULL) return;
+
     (void)memset(cert, 0, sizeof(*cert));
     cert->height = height;
     cert->target_round = target_round;
 }
 
-static bool round_change_add(RoundChangeCertificate *cert,
-                             const RoundChangeMessage *message,
-                             size_t validator_count)
+static bool round_change_add(
+    RoundChangeCertificate *cert,
+    const RoundChangeMessage *message,
+    size_t validator_count)
 {
-    if (validator_count == 0U || validator_count > MAX_VALIDATORS ||
+    const RoundChangeMessage *old;
+
+    if (cert == NULL || message == NULL ||
+        validator_count == 0U || validator_count > MAX_VALIDATORS ||
+        cert->count > validator_count ||
         message->validator_id >= validator_count ||
         message->height != cert->height ||
-        message->target_round != cert->target_round) return false;
-    if (message->has_lock && (message->locked_value == 0U ||
-        message->locked_round >= message->target_round)) return false;
+        message->target_round != cert->target_round)
+        return false;
+
+    if (message->has_lock &&
+        (message->locked_value == 0U ||
+         message->locked_round >= message->target_round))
+        return false;
+
     if (cert->seen[message->validator_id]) {
-        const RoundChangeMessage *old = &cert->messages[message->validator_id];
+        old = &cert->messages[message->validator_id];
         return old->has_lock == message->has_lock &&
-            old->locked_round == message->locked_round &&
-            old->locked_value == message->locked_value;
+               old->locked_round == message->locked_round &&
+               old->locked_value == message->locked_value;
     }
+
+    if (cert->count >= validator_count)
+        return false;
+
     cert->seen[message->validator_id] = true;
     cert->messages[message->validator_id] = *message;
     ++cert->count;
@@ -444,30 +466,53 @@ static bool round_change_add(RoundChangeCertificate *cert,
 /* Require >2/3 distinct validator messages. If locks are reported, the
  * highest locked round determines the value carried into the next round.
  * Conflicting values at the same highest locked round invalidate the cert. */
-static bool round_change_certificate_value(const RoundChangeCertificate *cert,
-                                           size_t validator_count,
-                                           bool *has_lock, unsigned *value,
-                                           unsigned *locked_round)
+static bool round_change_certificate_value(
+    const RoundChangeCertificate *cert,
+    const Validator *validators,
+    size_t validator_count,
+    bool *has_lock,
+    unsigned *value,
+    unsigned *locked_round)
 {
+    Validator certificate_votes[MAX_VALIDATORS];
     size_t i;
+    size_t seen_count = 0U;
     unsigned best_round = 0U;
     unsigned best_value = 0U;
     bool found_lock = false;
-    if (validator_count == 0U || validator_count > MAX_VALIDATORS ||
-        cert->count * 3U <= validator_count * 2U) return false;
+
+    if (cert == NULL || validators == NULL ||
+        has_lock == NULL || value == NULL || locked_round == NULL ||
+        validator_count == 0U || validator_count > MAX_VALIDATORS)
+        return false;
+
+    for (i = 0U; i < validator_count; ++i) {
+        certificate_votes[i].power = validators[i].power;
+        certificate_votes[i].precommit = cert->seen[i];
+        if (cert->seen[i]) ++seen_count;
+    }
+
+    if (seen_count != cert->count ||
+        !has_bft_quorum(certificate_votes, validator_count))
+        return false;
+
+    /* Carry the highest reported lock into the next round. */
     for (i = 0U; i < validator_count; ++i) {
         const RoundChangeMessage *m;
         if (!cert->seen[i]) continue;
         m = &cert->messages[i];
         if (!m->has_lock) continue;
+
         if (!found_lock || m->locked_round > best_round) {
             found_lock = true;
             best_round = m->locked_round;
             best_value = m->locked_value;
-        } else if (m->locked_round == best_round && m->locked_value != best_value) {
+        } else if (m->locked_round == best_round &&
+                   m->locked_value != best_value) {
             return false;
         }
     }
+
     *has_lock = found_lock;
     *value = found_lock ? best_value : 0U;
     *locked_round = found_lock ? best_round : 0U;
@@ -477,6 +522,9 @@ static bool round_change_certificate_value(const RoundChangeCertificate *cert,
 static bool round_change_certificate_test(void)
 {
     RoundChangeCertificate cert;
+    const Validator validators[] = {
+        { 1U, false }, { 1U, false }, { 1U, false }, { 1U, false }
+    };
     bool has_lock = false;
     unsigned value = 0U;
     unsigned locked_round = 0U;
@@ -488,51 +536,98 @@ static bool round_change_certificate_test(void)
     round_change_certificate_init(&cert, 44U, 2U);
     if (!round_change_add(&cert, &m0, 4U)) return false;
     if (!round_change_add(&cert, &m1, 4U)) return false;
-    if (round_change_certificate_value(&cert, 4U, &has_lock, &value, &locked_round)) return false;
+    if (round_change_certificate_value(&cert, validators, 4U, &has_lock, &value, &locked_round)) return false;
     if (!round_change_add(&cert, &m2, 4U)) return false;
     if (round_change_add(&cert, &stale, 4U)) return false;
     if (round_change_add(&cert, &equivocation, 4U)) return false;
-    if (!round_change_certificate_value(&cert, 4U, &has_lock, &value, &locked_round)) return false;
+    if (!round_change_certificate_value(&cert, validators, 4U, &has_lock, &value, &locked_round)) return false;
     return has_lock && value == 111U && locked_round == 1U;
 }
 
 
-static bool consensus_start_next_round_certified(ConsensusState *state,
-                                                  const RoundChangeCertificate *cert,
-                                                  size_t validator_count)
+static bool weighted_round_change_certificate_test(void)
+{
+    const Validator validators[] = {
+        { 80U, false }, { 10U, false }, { 5U, false }, { 5U, false }
+    };
+    RoundChangeCertificate cert;
+    bool has_lock = false;
+    unsigned value = 0U;
+    unsigned locked_round = 0U;
+    const RoundChangeMessage low1 = { 1U, 45U, 1U, false, 0U, 0U };
+    const RoundChangeMessage low2 = { 2U, 45U, 1U, false, 0U, 0U };
+    const RoundChangeMessage low3 = { 3U, 45U, 1U, false, 0U, 0U };
+    const RoundChangeMessage high = { 0U, 45U, 1U, false, 0U, 0U };
+
+    round_change_certificate_init(&cert, 45U, 1U);
+    if (!round_change_add(&cert, &low1, 4U)) return false;
+    if (!round_change_add(&cert, &low2, 4U)) return false;
+    if (!round_change_add(&cert, &low3, 4U)) return false;
+
+    /* Three of four validators, but only 20% of total voting power. */
+    if (round_change_certificate_value(
+            &cert, validators, 4U, &has_lock, &value, &locked_round))
+        return false;
+
+    round_change_certificate_init(&cert, 45U, 1U);
+    if (!round_change_add(&cert, &high, 4U)) return false;
+
+    /* One of four validators, but 80% of total voting power. */
+    if (!round_change_certificate_value(
+            &cert, validators, 4U, &has_lock, &value, &locked_round))
+        return false;
+
+    return !has_lock && value == 0U && locked_round == 0U;
+}
+
+static bool consensus_start_next_round_certified(
+    ConsensusState *state,
+    const RoundChangeCertificate *cert,
+    const Validator *validators,
+    size_t validator_count)
 {
     bool cert_has_lock = false;
     unsigned cert_value = 0U;
     unsigned cert_locked_round = 0U;
-    if (state->phase != PHASE_ROUND_CHANGE ||
-        cert->height != state->height || cert->target_round != state->round)
+
+    if (state == NULL || cert == NULL ||
+        state->phase != PHASE_ROUND_CHANGE ||
+        cert->height != state->height ||
+        cert->target_round != state->round)
         return false;
-    if (!round_change_certificate_value(cert, validator_count, &cert_has_lock,
-                                        &cert_value, &cert_locked_round))
+
+    if (!round_change_certificate_value(
+            cert, validators, validator_count,
+            &cert_has_lock, &cert_value, &cert_locked_round))
         return false;
+
     if (cert_has_lock) {
-        if (state->locked && cert_locked_round == state->locked_round &&
-            cert_value != state->locked_value) return false;
+        if (state->locked &&
+            cert_locked_round == state->locked_round &&
+            cert_value != state->locked_value)
+            return false;
+
         if (!state->locked || cert_locked_round > state->locked_round) {
             state->locked = true;
             state->locked_round = cert_locked_round;
             state->locked_value = cert_value;
         }
     }
+
     (void)memset(state->prevote_seen, 0, sizeof(state->prevote_seen));
     (void)memset(state->precommit_seen, 0, sizeof(state->precommit_seen));
     (void)memset(state->prevote_value, 0, sizeof(state->prevote_value));
     (void)memset(state->precommit_value, 0, sizeof(state->precommit_value));
+
     state->proposal = 0U;
     state->phase = PHASE_PROPOSE;
     return true;
 }
 
-
 static bool certified_round_transition_test(void)
 {
     const Validator validators[] = {
-        { 40U, false }, { 30U, false }, { 20U, false }, { 10U, false }
+        { 40U, false }, { 20U, false }, { 20U, false }, { 20U, false }
     };
     ConsensusState state;
     RoundChangeCertificate cert;
@@ -549,11 +644,50 @@ static bool certified_round_transition_test(void)
     round_change_certificate_init(&cert, 45U, 1U);
     if (!round_change_add(&cert, &m0, 4U) ||
         !round_change_add(&cert, &m1, 4U)) return false;
-    if (consensus_start_next_round_certified(&state, &cert, 4U)) return false;
+    if (consensus_start_next_round_certified(&state, &cert, validators, 4U)) return false;
     if (!round_change_add(&cert, &m2, 4U)) return false;
-    if (!consensus_start_next_round_certified(&state, &cert, 4U)) return false;
+    if (!consensus_start_next_round_certified(&state, &cert, validators, 4U)) return false;
     return state.phase == PHASE_PROPOSE && state.locked &&
         state.locked_value == 333U && state.locked_round == 0U;
+}
+
+static bool round_change_null_input_test(void)
+{
+    RoundChangeCertificate cert;
+    const Validator validators[] = { { 1U, false } };
+    const RoundChangeMessage message = { 0U, 46U, 1U, false, 0U, 0U };
+    ConsensusState state;
+    bool has_lock = false;
+    unsigned value = 0U;
+    unsigned locked_round = 0U;
+
+    round_change_certificate_init(NULL, 46U, 1U);
+    round_change_certificate_init(&cert, 46U, 1U);
+
+    if (round_change_add(NULL, &message, 1U)) return false;
+    if (round_change_add(&cert, NULL, 1U)) return false;
+
+    if (round_change_certificate_value(
+            NULL, validators, 1U, &has_lock, &value, &locked_round))
+        return false;
+
+    if (round_change_certificate_value(
+            &cert, NULL, 1U, &has_lock, &value, &locked_round))
+        return false;
+
+    consensus_init(&state, 46U);
+    state.phase = PHASE_ROUND_CHANGE;
+    state.round = 1U;
+
+    if (consensus_start_next_round_certified(
+            NULL, &cert, validators, 1U))
+        return false;
+
+    if (consensus_start_next_round_certified(
+            &state, NULL, validators, 1U))
+        return false;
+
+    return true;
 }
 
 static bool run_tests(void)
@@ -583,6 +717,8 @@ static bool run_tests(void)
     if (!state_machine_test()) return false;
     if (!round_change_lock_safety_test()) return false;
     if (!round_change_certificate_test()) return false;
+    if (!weighted_round_change_certificate_test()) return false;
+    if (!round_change_null_input_test()) return false;
     if (!certified_round_transition_test()) return false;
     return true;
 }
@@ -600,6 +736,7 @@ int main(void)
     (void)printf("PASS: stale delayed votes are ignored\n");
     (void)printf("PASS: conflicting votes from one validator are rejected\n");
     (void)printf("PASS: round change preserves validator lock\n");
+    (void)printf("PASS: round-change null input rejection\n");
     (void)printf("PASS: propose/prevote/precommit/finalize state transitions\n");
     (void)printf("NOTE: educational model only; no cryptography, networking, or production BFT.\n");
     return 0;

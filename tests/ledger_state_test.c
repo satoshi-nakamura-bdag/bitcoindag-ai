@@ -226,8 +226,21 @@ static int test_posix_file_persistence(void)
 {
     BdagLedgerState original, restored, invalid;
     uint64_t balance = 0U;
-    char path[] = "/tmp/bdag-ledger-test-XXXXXX";
-    int fd = mkstemp(path);
+    char path[4096];
+    const char *tmpdir = getenv("TMPDIR");
+    int path_length;
+    int fd;
+
+    if (tmpdir == NULL || tmpdir[0] == '\0') {
+        tmpdir = "/tmp";
+    }
+
+    path_length = snprintf(path, sizeof(path),
+                           "%s/bdag-ledger-test-XXXXXX", tmpdir);
+    CHECK(path_length > 0);
+    CHECK((size_t)path_length < sizeof(path));
+
+    fd = mkstemp(path);
     CHECK(fd >= 0);
     CHECK(close(fd) == 0);
     CHECK(unlink(path) == 0);
@@ -303,10 +316,28 @@ static int test_posix_rejects_oversized_and_symlink_inputs(void)
 {
     BdagLedgerState state, restored;
     uint64_t balance = 0U;
-    char oversized_path[] = "/tmp/bdag-ledger-oversized-XXXXXX";
-    char target_path[] = "/tmp/bdag-ledger-target-XXXXXX";
-    char link_path[] = "/tmp/bdag-ledger-link-XXXXXX";
+    char oversized_path[4096];
+    char target_path[4096];
+    char link_path[4096];
+    const char *tmpdir = getenv("TMPDIR");
+    int path_length;
     int fd;
+
+    if (tmpdir == NULL || tmpdir[0] == '\0') {
+        tmpdir = "/tmp";
+    }
+
+    path_length = snprintf(oversized_path, sizeof(oversized_path),
+                           "%s/bdag-ledger-oversized-XXXXXX", tmpdir);
+    CHECK(path_length > 0 && (size_t)path_length < sizeof(oversized_path));
+
+    path_length = snprintf(target_path, sizeof(target_path),
+                           "%s/bdag-ledger-target-XXXXXX", tmpdir);
+    CHECK(path_length > 0 && (size_t)path_length < sizeof(target_path));
+
+    path_length = snprintf(link_path, sizeof(link_path),
+                           "%s/bdag-ledger-link-XXXXXX", tmpdir);
+    CHECK(path_length > 0 && (size_t)path_length < sizeof(link_path));
 
     bdag_ledger_init(&state);
     CHECK(bdag_ledger_add_genesis_account(&state, 5U, 500U, false));
@@ -376,8 +407,20 @@ static int test_posix_save_failure_injection(void)
 {
     BdagLedgerState baseline, replacement, restored;
     uint64_t balance = 0U;
-    char path[] = "/tmp/bdag-ledger-failure-XXXXXX";
-    int fd = mkstemp(path);
+    char path[4096];
+    const char *tmpdir = getenv("TMPDIR");
+    int path_length;
+    int fd;
+
+    if (tmpdir == NULL || tmpdir[0] == '\0') {
+        tmpdir = "/tmp";
+    }
+
+    path_length = snprintf(path, sizeof(path),
+                           "%s/bdag-ledger-failure-XXXXXX", tmpdir);
+    CHECK(path_length > 0 && (size_t)path_length < sizeof(path));
+
+    fd = mkstemp(path);
     CHECK(fd >= 0);
     CHECK(close(fd) == 0);
     CHECK(unlink(path) == 0);
@@ -493,9 +536,23 @@ static int run_restart_child(const char *executable, const char *mode,
 
 static int test_posix_process_restart(const char *executable)
 {
-    char path[] = "/tmp/bdag-ledger-restart-XXXXXX";
-    int fd = mkstemp(path);
+    char path[4096];
+    const char *tmpdir = getenv("TMPDIR");
+    int path_length;
+    int fd;
     int result = 1;
+
+    if (tmpdir == NULL || tmpdir[0] == '\0') {
+        tmpdir = "/tmp";
+    }
+
+    path_length = snprintf(path, sizeof(path),
+                           "%s/bdag-ledger-restart-XXXXXX", tmpdir);
+    if (path_length <= 0 || (size_t)path_length >= sizeof(path)) {
+        return 1;
+    }
+
+    fd = mkstemp(path);
     if (fd < 0) return 1;
     if (close(fd) != 0 || unlink(path) != 0) {
         (void)unlink(path);

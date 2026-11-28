@@ -46,12 +46,24 @@ target_compile_options(bdag-ledger PRIVATE
 add_executable(ledger-state-tests tests/ledger_state_test.c)
 target_link_libraries(ledger-state-tests PRIVATE bdag-ledger)
 target_compile_definitions(ledger-state-tests PRIVATE _POSIX_C_SOURCE=200809L)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+if(CMAKE_SYSTEM_NAME MATCHES "Linux|Android" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_link_options(ledger-state-tests PRIVATE
         -Wl,--wrap=write -Wl,--wrap=fsync -Wl,--wrap=rename
     )
 endif()
 target_compile_options(ledger-state-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_library(bdag-utxo src/bdag_utxo.c)
+target_include_directories(bdag-utxo PUBLIC include)
+target_compile_options(bdag-utxo PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdag-utxo-tests tests/bdag_utxo_test.c)
+target_link_libraries(bdag-utxo-tests PRIVATE bdag-utxo)
+target_compile_options(bdag-utxo-tests PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
@@ -73,6 +85,7 @@ add_test(NAME node_smoke_test COMMAND bdag-node --version)
 add_test(NAME consensus_simulator_test COMMAND bdag-simulator)
 add_test(NAME ledger_state_test COMMAND ledger-state-tests)
 add_test(NAME dao_treasury_test COMMAND dao-treasury-tests)
+add_test(NAME bdag_utxo_test COMMAND bdag-utxo-tests)
 add_executable(bdaghash-candidate0-lite benchmarks/bdaghash_candidate0_lite.c)
 target_link_libraries(bdaghash-candidate0-lite PRIVATE bdaghash-candidate0)
 target_compile_options(bdaghash-candidate0-lite PRIVATE
@@ -98,3 +111,32 @@ target_link_libraries(bdaghash-candidate0-disk-resume PRIVATE bdaghash-candidate
 target_compile_options(bdaghash-candidate0-disk-resume PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
+
+add_library(bdag-crypto src/bdag_crypto_openssl.c)
+target_include_directories(bdag-crypto PUBLIC include)
+target_link_libraries(bdag-crypto PUBLIC OpenSSL::Crypto)
+target_compile_options(bdag-crypto PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdag-crypto-tests tests/bdag_crypto_test.c)
+target_link_libraries(bdag-crypto-tests PRIVATE bdag-crypto)
+target_compile_options(bdag-crypto-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+add_test(NAME bdag_crypto_test COMMAND bdag-crypto-tests)
+
+
+add_library(bdag-transaction src/bdag_transaction.c)
+target_include_directories(bdag-transaction PUBLIC include)
+target_link_libraries(bdag-transaction PUBLIC bdag-crypto bdag-utxo)
+target_compile_options(bdag-transaction PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdag-transaction-tests tests/bdag_transaction_test.c)
+target_link_libraries(bdag-transaction-tests PRIVATE bdag-transaction)
+target_compile_options(bdag-transaction-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+add_test(NAME bdag_transaction_test COMMAND bdag-transaction-tests)

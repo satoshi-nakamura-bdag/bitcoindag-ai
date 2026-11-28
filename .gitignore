@@ -53,3 +53,15 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Local cryptographic test artifacts
+.crypto-test/
+
+# Local build directories
+/build/
+/build-android-termux/
+/build-android/
+
+# Local backup files
+*.bak
+*.save
