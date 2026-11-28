@@ -24,6 +24,7 @@ Our ambition extends beyond a digital currency: we aim to build an independent n
 **Our principles:** decentralization, accessibility, security, scarcity, transparency, and responsible off-chain AI.
 
 Read the full [Project Vision V1](docs/PROJECT_VISION.md).
+Read the [BitcoinDAG AI Technical Whitepaper (Draft V0.1)](docs/WHITEPAPER.md) for the proposed architecture, consensus model, and development status.
 
 ## Official project identity
 
@@ -53,6 +54,7 @@ These are design targets, not claims that the corresponding production features 
 
 - `src/` — C17 node scaffold and experimental research modules.
 - `docs/PROJECT_VISION.md` — project mission, principles, and ecosystem goals.
+- `docs/WHITEPAPER.md` — technical whitepaper describing the proposed network architecture and research direction.
 - `docs/PROTOCOL_V1.md` — architecture draft and open protocol decisions.
 - `docs/TOKENOMICS.md` — allocation and issuance draft.
 - `docs/CONSENSUS.md` — consensus safety requirements and unresolved choices.
