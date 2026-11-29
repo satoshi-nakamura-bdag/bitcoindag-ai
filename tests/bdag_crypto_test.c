@@ -25,11 +25,24 @@ static bool test_sha256(void)
         "ba7816bf8f01cfea414140de5dae2223"
         "b00361a396177a9cb410ff61f20015ad";
     static const uint8_t message[] = {'a', 'b', 'c'};
+    static const uint8_t first[] = {'a'};
+    static const uint8_t second[] = {'b'};
+    static const uint8_t third[] = {'c'};
+    const BdagCryptoSha256Part parts[] = {
+        {first, sizeof(first)},
+        {second, sizeof(second)},
+        {third, sizeof(third)}
+    };
     uint8_t expected[BDAG_CRYPTO_SHA256_BYTES];
     uint8_t actual[BDAG_CRYPTO_SHA256_BYTES];
 
     return decode_hex(expected_hex, expected, sizeof(expected)) &&
            bdag_crypto_sha256(message, sizeof(message), actual) &&
+           memcmp(actual, expected, sizeof(actual)) == 0 &&
+           bdag_crypto_sha256_parts(
+               parts,
+               sizeof(parts) / sizeof(parts[0]),
+               actual) &&
            memcmp(actual, expected, sizeof(actual)) == 0;
 }
 

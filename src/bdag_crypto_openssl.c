@@ -5,19 +5,26 @@
 
 static const uint8_t key_commitment_domain[] = "BDAG-ED25519-KEY-V1";
 
-bool bdag_crypto_sha256(
-    const uint8_t *data,
-    size_t data_length,
+bool bdag_crypto_sha256_parts(
+    const BdagCryptoSha256Part *parts,
+    size_t part_count,
     uint8_t digest[BDAG_CRYPTO_SHA256_BYTES]
 )
 {
     EVP_MD_CTX *context;
     uint8_t result[BDAG_CRYPTO_SHA256_BYTES];
     unsigned int result_length = 0U;
+    size_t i;
     bool ok = false;
 
-    if (digest == NULL || (data == NULL && data_length != 0U)) {
+    if (digest == NULL || (parts == NULL && part_count != 0U)) {
         return false;
+    }
+
+    for (i = 0U; i < part_count; ++i) {
+        if (parts[i].data == NULL && parts[i].length != 0U) {
+            return false;
+        }
     }
 
     context = EVP_MD_CTX_new();
@@ -25,16 +32,40 @@ bool bdag_crypto_sha256(
         return false;
     }
 
-    if (EVP_DigestInit_ex(context, EVP_sha256(), NULL) == 1 &&
-        (data_length == 0U || EVP_DigestUpdate(context, data, data_length) == 1) &&
-        EVP_DigestFinal_ex(context, result, &result_length) == 1 &&
+    if (EVP_DigestInit_ex(context, EVP_sha256(), NULL) != 1) {
+        goto cleanup;
+    }
+
+    for (i = 0U; i < part_count; ++i) {
+        if (parts[i].length != 0U &&
+            EVP_DigestUpdate(
+                context,
+                parts[i].data,
+                parts[i].length) != 1) {
+            goto cleanup;
+        }
+    }
+
+    if (EVP_DigestFinal_ex(context, result, &result_length) == 1 &&
         result_length == BDAG_CRYPTO_SHA256_BYTES) {
         (void)memcpy(digest, result, sizeof(result));
         ok = true;
     }
 
+cleanup:
     EVP_MD_CTX_free(context);
     return ok;
+}
+
+bool bdag_crypto_sha256(
+    const uint8_t *data,
+    size_t data_length,
+    uint8_t digest[BDAG_CRYPTO_SHA256_BYTES]
+)
+{
+    const BdagCryptoSha256Part part = {data, data_length};
+
+    return bdag_crypto_sha256_parts(&part, 1U, digest);
 }
 
 bool bdag_crypto_ed25519_public_key(

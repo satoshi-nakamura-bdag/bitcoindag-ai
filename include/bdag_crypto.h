@@ -11,9 +11,20 @@
 #define BDAG_CRYPTO_ED25519_SIGNATURE_BYTES 64U
 #define BDAG_CRYPTO_KEY_COMMITMENT_BYTES 32U
 
+typedef struct {
+    const uint8_t *data;
+    size_t length;
+} BdagCryptoSha256Part;
+
 bool bdag_crypto_sha256(
     const uint8_t *data,
     size_t data_length,
+    uint8_t digest[BDAG_CRYPTO_SHA256_BYTES]
+);
+
+bool bdag_crypto_sha256_parts(
+    const BdagCryptoSha256Part *parts,
+    size_t part_count,
     uint8_t digest[BDAG_CRYPTO_SHA256_BYTES]
 );
 

@@ -119,12 +119,30 @@ target_compile_options(bdag-crypto PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 
+add_library(bdag-utxo-storage
+    src/bdag_utxo_storage.c
+    src/bdag_utxo_file_posix.c
+)
+target_include_directories(bdag-utxo-storage PUBLIC include)
+target_link_libraries(bdag-utxo-storage PUBLIC bdag-utxo bdag-crypto)
+target_compile_options(bdag-utxo-storage PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdag-utxo-storage-tests tests/bdag_utxo_storage_test.c)
+target_link_libraries(bdag-utxo-storage-tests PRIVATE bdag-utxo-storage)
+target_compile_definitions(bdag-utxo-storage-tests PRIVATE _POSIX_C_SOURCE=200809L)
+target_compile_options(bdag-utxo-storage-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
 add_executable(bdag-crypto-tests tests/bdag_crypto_test.c)
 target_link_libraries(bdag-crypto-tests PRIVATE bdag-crypto)
 target_compile_options(bdag-crypto-tests PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 add_test(NAME bdag_crypto_test COMMAND bdag-crypto-tests)
+add_test(NAME bdag_utxo_storage_test COMMAND bdag-utxo-storage-tests)
 
 
 add_library(bdag-transaction src/bdag_transaction.c)
