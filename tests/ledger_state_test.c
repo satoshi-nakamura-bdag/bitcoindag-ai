@@ -232,7 +232,7 @@ static int test_posix_file_persistence(void)
     int fd;
 
     if (tmpdir == NULL || tmpdir[0] == '\0') {
-        tmpdir = "/tmp";
+        tmpdir = ".";
     }
 
     path_length = snprintf(path, sizeof(path),
@@ -324,7 +324,7 @@ static int test_posix_rejects_oversized_and_symlink_inputs(void)
     int fd;
 
     if (tmpdir == NULL || tmpdir[0] == '\0') {
-        tmpdir = "/tmp";
+        tmpdir = ".";
     }
 
     path_length = snprintf(oversized_path, sizeof(oversized_path),
@@ -413,7 +413,7 @@ static int test_posix_save_failure_injection(void)
     int fd;
 
     if (tmpdir == NULL || tmpdir[0] == '\0') {
-        tmpdir = "/tmp";
+        tmpdir = ".";
     }
 
     path_length = snprintf(path, sizeof(path),
@@ -543,7 +543,7 @@ static int test_posix_process_restart(const char *executable)
     int result = 1;
 
     if (tmpdir == NULL || tmpdir[0] == '\0') {
-        tmpdir = "/tmp";
+        tmpdir = ".";
     }
 
     path_length = snprintf(path, sizeof(path),
