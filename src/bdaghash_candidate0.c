@@ -17,6 +17,18 @@ static void store_le64(uint8_t out[8], uint64_t value)
     for (i = 0U; i < 8U; ++i) out[i] = (uint8_t)(value >> (8U * i));
 }
 
+static bool table_bytes_for_blocks(uint32_t block_count, size_t *required_size)
+{
+    const size_t count = (size_t)block_count;
+
+    if (required_size == NULL || count == 0U ||
+        (size_t)BDAGHASH_C0_BLOCK_BYTES > SIZE_MAX / count)
+        return false;
+
+    *required_size = count * (size_t)BDAGHASH_C0_BLOCK_BYTES;
+    return true;
+}
+
 /* Reuse one EVP context across a whole table/walk: allocating a context for
  * each of the million table blocks would be wasteful on low-end devices. */
 static bool sha256_parts(EVP_MD_CTX *ctx,
@@ -66,14 +78,14 @@ bool bdaghash_c0_builder_init(const BdagHashC0Context *context,
     static const uint8_t label0[] = "BDAGHASH/TABLE0/V1";
     const uint8_t *parts[3];
     size_t lengths[3];
+    size_t required_size;
     uint8_t index_le[8];
     EVP_MD_CTX *ctx;
     bool ok = false;
 
     if (context == NULL || table == NULL || builder == NULL ||
-        block_count == 0U ||
-        (size_t)block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
-        table_size < (size_t)block_count * BDAGHASH_C0_BLOCK_BYTES) return false;
+        !table_bytes_for_blocks(block_count, &required_size) ||
+        table_size < required_size) return false;
 
     (void)memset(builder, 0, sizeof(*builder));
     ctx = EVP_MD_CTX_new();
@@ -104,15 +116,15 @@ bool bdaghash_c0_builder_step(BdagHashC0Builder *builder,
     static const uint8_t labeln[] = "BDAGHASH/TABLE/V1";
     const uint8_t *parts[4];
     size_t lengths[4];
+    size_t required_size;
     uint8_t index_le[8], next_block[32];
     uint32_t completed = 0U;
     EVP_MD_CTX *ctx;
     bool ok = false;
 
     if (builder == NULL || table == NULL || !builder->initialized ||
-        builder->block_count == 0U ||
-        (size_t)builder->block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
-        table_size < (size_t)builder->block_count * BDAGHASH_C0_BLOCK_BYTES ||
+        !table_bytes_for_blocks(builder->block_count, &required_size) ||
+        table_size < required_size ||
         builder->next_index == 0U ||
         builder->next_index > builder->block_count) return false;
     if (max_blocks == 0U || builder->next_index == builder->block_count) return true;
@@ -152,6 +164,7 @@ bool bdaghash_c0_builder_validate(const BdagHashC0Context *context,
     static const uint8_t labeln[] = "BDAGHASH/TABLE/V1";
     const uint8_t *parts[4];
     size_t lengths[4];
+    size_t required_size;
     uint8_t seed[32], index_le[8], expected[32];
     uint32_t i;
     EVP_MD_CTX *ctx;
@@ -161,8 +174,8 @@ bool bdaghash_c0_builder_validate(const BdagHashC0Context *context,
         !builder->initialized || builder->block_count == 0U ||
         builder->next_index == 0U ||
         builder->next_index > builder->block_count ||
-        (size_t)builder->block_count > SIZE_MAX / BDAGHASH_C0_BLOCK_BYTES ||
-        table_size < (size_t)builder->block_count * BDAGHASH_C0_BLOCK_BYTES)
+        !table_bytes_for_blocks(builder->block_count, &required_size) ||
+        table_size < required_size)
         return false;
 
     ctx = EVP_MD_CTX_new();
