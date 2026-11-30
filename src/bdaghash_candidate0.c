@@ -22,6 +22,7 @@ static bool table_bytes_for_blocks(uint32_t block_count, size_t *required_size)
     const size_t count = (size_t)block_count;
 
     if (required_size == NULL || count == 0U ||
+        block_count > BDAGHASH_C0_BLOCK_COUNT ||
         (size_t)BDAGHASH_C0_BLOCK_BYTES > SIZE_MAX / count)
         return false;
 
@@ -250,12 +251,14 @@ bool bdaghash_c0_digest(const BdagHashC0Context *context,
     uint8_t final_digest[32];
     const uint8_t *parts[5];
     size_t lengths[5];
+    size_t required_size;
     uint32_t j;
     EVP_MD_CTX *ctx;
     bool ok = false;
 
     if (context == NULL || payout_id == NULL || table == NULL ||
-        digest == NULL || block_count == 0U) return false;
+        digest == NULL ||
+        !table_bytes_for_blocks(block_count, &required_size)) return false;
     ctx = EVP_MD_CTX_new();
     if (ctx == NULL) return false;
     if (!make_seed(ctx, context, seed)) goto done;
