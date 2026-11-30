@@ -38,6 +38,12 @@ static bool initialize_transaction(BdagTransaction *transaction,
 
 int main(void)
 {
+    static const uint8_t expected_hash[BDAG_BLOCK_HASH_BYTES] = {
+        0x57U, 0x30U, 0x82U, 0x32U, 0x46U, 0x2FU, 0xB9U, 0x77U,
+        0x99U, 0x07U, 0xD8U, 0xE9U, 0xD9U, 0xB9U, 0xCEU, 0x77U,
+        0x97U, 0x14U, 0xBEU, 0x24U, 0xE8U, 0xA4U, 0xADU, 0x19U,
+        0x59U, 0x54U, 0x6BU, 0x5C, 0xD4U, 0xF0U, 0x00U, 0x8FU
+    };
     uint8_t chain_id[32];
     uint8_t wrong_chain_id[32];
     uint8_t encoded[BDAG_BLOCK_MAX_BYTES];
@@ -66,11 +72,13 @@ int main(void)
     block.transaction_count = 1U;
 
     CHECK(bdag_block_serialized_size(&block, chain_id, &encoded_size));
+    CHECK(encoded_size == 301U);
     CHECK(encoded_size <= sizeof(encoded));
     CHECK(bdag_block_serialize(&block, chain_id, encoded,
                                sizeof(encoded), &written));
     CHECK(written == encoded_size);
     CHECK(bdag_block_compute_hash(&block, chain_id, original_hash));
+    CHECK(memcmp(original_hash, expected_hash, sizeof(expected_hash)) == 0);
 
     CHECK(bdag_block_deserialize(encoded, written, chain_id, &decoded));
     CHECK(decoded.version == BDAG_BLOCK_VERSION);
