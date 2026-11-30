@@ -146,7 +146,6 @@ target_compile_options(bdag-crypto-tests PRIVATE
 add_test(NAME bdag_crypto_test COMMAND bdag-crypto-tests)
 add_test(NAME bdag_utxo_storage_test COMMAND bdag-utxo-storage-tests)
 
-
 add_library(bdag-transaction src/bdag_transaction.c)
 target_include_directories(bdag-transaction PUBLIC include)
 target_link_libraries(bdag-transaction PUBLIC bdag-crypto bdag-utxo)
@@ -174,3 +173,17 @@ target_compile_options(bdag-emission-tests PRIVATE
 )
 
 add_test(NAME bdag_emission_test COMMAND bdag-emission-tests)
+
+add_library(bdag-block src/bdag_block.c)
+target_include_directories(bdag-block PUBLIC include)
+target_link_libraries(bdag-block PUBLIC bdag-transaction bdag-crypto)
+target_compile_options(bdag-block PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdag-block-tests tests/bdag_block_test.c)
+target_link_libraries(bdag-block-tests PRIVATE bdag-block)
+target_compile_options(bdag-block-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+add_test(NAME bdag_block_test COMMAND bdag-block-tests)
