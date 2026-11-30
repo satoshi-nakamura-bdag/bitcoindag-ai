@@ -88,11 +88,13 @@ add_test(NAME dao_treasury_test COMMAND dao-treasury-tests)
 add_test(NAME bdag_utxo_test COMMAND bdag-utxo-tests)
 add_executable(bdaghash-candidate0-lite benchmarks/bdaghash_candidate0_lite.c)
 target_link_libraries(bdaghash-candidate0-lite PRIVATE bdaghash-candidate0)
+target_compile_definitions(bdaghash-candidate0-lite PRIVATE _POSIX_C_SOURCE=200809L)
 target_compile_options(bdaghash-candidate0-lite PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 add_executable(bdaghash-candidate0-batch-compare benchmarks/bdaghash_candidate0_batch_compare.c)
 target_link_libraries(bdaghash-candidate0-batch-compare PRIVATE bdaghash-candidate0)
+target_compile_definitions(bdaghash-candidate0-batch-compare PRIVATE _POSIX_C_SOURCE=200809L)
 target_compile_options(bdaghash-candidate0-batch-compare PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
