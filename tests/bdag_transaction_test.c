@@ -261,14 +261,120 @@ static int test_atomic_transaction_apply(void)
     return 0;
 }
 
+static int test_full_serialization_roundtrip(void)
+{
+    BdagTransactionInput inputs[2] = {0};
+    BdagTransactionOutput output = {0};
+    BdagTransaction transaction = {0};
+    BdagTransaction decoded = {0};
+    uint8_t buffer[512];
+    uint8_t extended[513];
+    uint8_t swapped_input[36];
+    uint8_t original_txid[BDAG_CRYPTO_SHA256_BYTES];
+    uint8_t decoded_txid[BDAG_CRYPTO_SHA256_BYTES];
+    size_t written = 0U;
+    size_t i;
+
+    inputs[0].previous_output.txid[0] = 1U;
+    inputs[0].previous_output.output_index = 7U;
+    inputs[1].previous_output.txid[0] = 2U;
+    inputs[1].previous_output.output_index = 9U;
+
+    for (i = 0U; i < sizeof(inputs[0].public_key); ++i) {
+        inputs[0].public_key[i] = (uint8_t)(i + 1U);
+        inputs[1].public_key[i] = (uint8_t)(i + 33U);
+    }
+
+    for (i = 0U; i < sizeof(inputs[0].signature); ++i) {
+        inputs[0].signature[i] = (uint8_t)(i + 3U);
+        inputs[1].signature[i] = (uint8_t)(i + 67U);
+    }
+
+    output.amount = 1234U;
+    output.lock_type = 1U;
+    memset(output.lock_data, 0x5AU, sizeof(output.lock_data));
+
+    transaction.version = BDAG_TRANSACTION_VERSION;
+    memset(transaction.chain_id, 0x42, sizeof(transaction.chain_id));
+    transaction.inputs = inputs;
+    transaction.input_count = 2U;
+    transaction.outputs = &output;
+    transaction.output_count = 1U;
+
+    CHECK(bdag_transaction_validate_structure(&transaction));
+    CHECK(bdag_transaction_compute_txid(&transaction, original_txid));
+    CHECK(bdag_transaction_serialize(
+        &transaction, buffer, sizeof(buffer), &written));
+    CHECK(written == 343U);
+    CHECK(bdag_transaction_deserialize(buffer, written, &decoded));
+
+    CHECK(decoded.version == transaction.version);
+    CHECK(memcmp(decoded.chain_id, transaction.chain_id, 32U) == 0);
+    CHECK(decoded.input_count == transaction.input_count);
+    CHECK(decoded.output_count == transaction.output_count);
+
+    for (i = 0U; i < transaction.input_count; ++i) {
+        CHECK(memcmp(&decoded.inputs[i].previous_output,
+                     &inputs[i].previous_output,
+                     sizeof(inputs[i].previous_output)) == 0);
+        CHECK(memcmp(decoded.inputs[i].public_key, inputs[i].public_key,
+                     sizeof(inputs[i].public_key)) == 0);
+        CHECK(memcmp(decoded.inputs[i].signature, inputs[i].signature,
+                     sizeof(inputs[i].signature)) == 0);
+    }
+
+    CHECK(decoded.outputs[0].amount == output.amount);
+    CHECK(decoded.outputs[0].lock_type == output.lock_type);
+    CHECK(memcmp(decoded.outputs[0].lock_data, output.lock_data, 32U) == 0);
+    CHECK(bdag_transaction_compute_txid(&decoded, decoded_txid));
+    CHECK(memcmp(original_txid, decoded_txid, sizeof(original_txid)) == 0);
+
+    bdag_transaction_free(&decoded);
+
+    decoded.chain_id[0] = 1U;
+    CHECK(!bdag_transaction_deserialize(buffer, written, &decoded));
+    CHECK(decoded.chain_id[0] == 1U);
+    CHECK(decoded.inputs == NULL);
+    CHECK(decoded.outputs == NULL);
+    memset(&decoded, 0, sizeof(decoded));
+
+    CHECK(!bdag_transaction_deserialize(buffer, written - 1U, &decoded));
+    CHECK(decoded.version == 0U);
+    CHECK(decoded.inputs == NULL);
+    CHECK(decoded.outputs == NULL);
+    CHECK(decoded.input_count == 0U);
+    CHECK(decoded.output_count == 0U);
+
+    memcpy(extended, buffer, written);
+    extended[written] = 0U;
+    CHECK(!bdag_transaction_deserialize(extended, written + 1U, &decoded));
+    CHECK(decoded.version == 0U);
+    CHECK(decoded.inputs == NULL);
+    CHECK(decoded.outputs == NULL);
+
+    memcpy(extended, buffer, written);
+    memcpy(swapped_input, extended + 36U, sizeof(swapped_input));
+    memcpy(extended + 36U, extended + 72U, sizeof(swapped_input));
+    memcpy(extended + 72U, swapped_input, sizeof(swapped_input));
+
+    CHECK(!bdag_transaction_deserialize(extended, written, &decoded));
+    CHECK(decoded.version == 0U);
+    CHECK(decoded.inputs == NULL);
+    CHECK(decoded.outputs == NULL);
+
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_serialization() == 0);
+    CHECK(test_full_serialization_roundtrip() == 0);
     CHECK(test_atomic_transaction_apply() == 0);
     CHECK(test_canonical_inputs() == 0);
     CHECK(test_txid_and_signature_message() == 0);
 
     puts("PASS: transaction body serialization");
+    puts("PASS: full transaction serialization and deserialization");
     puts("PASS: canonical input ordering");
     puts("PASS: transaction ID and signature message");
     puts("PASS: atomic transaction validation and application");

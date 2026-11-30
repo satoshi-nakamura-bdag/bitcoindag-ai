@@ -65,4 +65,28 @@ bool bdag_transaction_apply(
     const uint8_t expected_chain_id[32],
     uint64_t *fee_out);
 
+
+bool bdag_transaction_serialize(
+    const BdagTransaction *transaction,
+    uint8_t *buffer,
+    size_t capacity,
+    size_t *written
+);
+
+/*
+ * transaction_out must be fully zero-initialized.
+ * On failure, transaction_out remains unchanged.
+ */
+bool bdag_transaction_deserialize(
+    const uint8_t *buffer,
+    size_t length,
+    BdagTransaction *transaction_out
+);
+
+/*
+ * Only use this function for transactions that own their input
+ * and output arrays, such as successfully deserialized transactions.
+ */
+void bdag_transaction_free(BdagTransaction *transaction);
+
 #endif
