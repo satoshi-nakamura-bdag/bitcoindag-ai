@@ -1,10 +1,10 @@
 # BitcoinDAG AI Block V1 — Serialization Design Draft
 
-**Status:** proposal for review; not frozen consensus rules, not implemented, and not approved for mainnet.  
+**Status:** draft; a first C17 serializer/deserializer implementation exists, but consensus rules are not frozen and this is not approved for mainnet.  
 **Implementation target:** ISO C17.  
 **Hash algorithm:** SHA-256 using a block-specific domain separator.
 
-This document proposes a minimal canonical block envelope that can be implemented and tested independently of DAG ordering and BFT finality. Any item marked **PROPOSED** requires review before it becomes consensus-critical.
+This document defines a minimal canonical block envelope that can be implemented and tested independently of DAG ordering and BFT finality. Any item marked **PROPOSED** requires review before it becomes consensus-critical.
 
 ## 1. Design constraints
 
@@ -88,17 +88,18 @@ The domain separator is distinct from the existing transaction domains BDAG-TXID
 
 ## 4. Validation order
 
-A future validator should perform checks in a bounded order:
+The C17 structural implementation performs bounded parsing and validation in this order:
 
 1. Reject null input, undersized input, and input larger than the proposed block limit.
 2. Parse fixed-width fields without unaligned native-structure casts.
 3. Check version and configured chain ID.
 4. Check parent count, parent ordering, and duplicate parents.
-5. Check transaction count and every length prefix using overflow-safe bounds checks.
+5. Check transaction count and every length prefix using bounded arithmetic.
 6. Deserialize each transaction with the existing Transaction V1 decoder and reject invalid or duplicate transaction IDs.
 7. Require exact end-of-buffer consumption; trailing bytes are invalid.
 8. Compute the block hash only after canonical structural validation.
-9. Perform contextual checks (parent availability, slot rules, work proof, and ancestry) in a separate DAG validation layer.
+
+Contextual checks (parent availability, slot rules, work proof, and ancestry) belong in a separate DAG validation layer and are not implemented here.
 
 Structural validity alone does not establish work eligibility, transaction validity against a particular checkpoint state, or finality.
 
@@ -119,15 +120,25 @@ The following must not be guessed by the serializer implementation:
 
 These are protocol decisions and must be coordinated with the BDAGHASH, DAG, transaction, and BFT specifications.
 
-## 6. Implementation plan after review
+## 6. Implementation and test status
 
-1. Confirm or revise the provisional limits and field semantics.
-2. Add include/bdag_block.h and src/bdag_block.c with explicit encode/decode APIs.
-3. Add tests for golden byte vectors, hash vectors, round trips, malformed counts, truncated lengths, duplicate/unsorted parents, duplicate transactions, wrong chain IDs, oversized blocks, and trailing bytes.
-4. Add the block library and test target to CMake.
-5. Run the complete GitHub Actions C17 build and test workflow.
-6. Only after these pass, begin the separate DAG storage and parent-validation module.
+Implemented in the current C17 branch:
+
+- include/bdag_block.h and src/bdag_block.c provide bounded size calculation, canonical serialization, strict deserialization, structural validation, ownership cleanup, and domain-separated block hashing.
+- Parent hashes must be strictly ascending and unique.
+- Embedded transactions must match the block chain ID, pass Transaction V1 structural validation, and have unique transaction IDs.
+- The parser rejects unsupported versions, wrong chain IDs, malformed parent lists, invalid transaction lengths, truncated data, and trailing bytes.
+- tests/bdag_block_test.c covers round trips, a deterministic block-hash golden vector, wrong chain IDs, truncated/trailing input, duplicate and unsorted parents, and duplicate transactions.
+- CMake builds the block library and registers its test with CTest.
+
+Still required before protocol freeze or production use:
+
+1. Expand adversarial tests for every count/length boundary, allocation failure, maximum-size blocks, and cross-platform golden serialization bytes.
+2. Review provisional limits and field semantics.
+3. Specify genesis encoding, slot rules, BDAGHASH proof binding, DAG parent selection, and checkpoint integration.
+4. Add the separate DAG storage and parent/context validation module.
+5. Run broader fuzzing, sanitizers, and independent implementations to verify byte-for-byte compatibility.
 
 ## 7. Security status
 
-This is a serialization proposal only. It is not a complete block consensus specification, does not implement mining, does not implement BFT, and does not establish security or production readiness. All PROPOSED values require explicit protocol review and golden test vectors before they are frozen.
+This is a serialization implementation and design draft only. It is not a complete block consensus specification, does not implement mining, does not implement DAG ordering or BFT, and does not establish security or production readiness. All **PROPOSED** values require explicit protocol review and golden test vectors before they are frozen.
