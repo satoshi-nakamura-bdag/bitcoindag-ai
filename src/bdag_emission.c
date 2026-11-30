@@ -1,5 +1,7 @@
 #include "bdag_emission.h"
 
+#include <stddef.h>
+
 static uint64_t reduce_reward(uint64_t reward)
 {
     return (reward * BDAG_EMISSION_REDUCTION_NUMERATOR) /
