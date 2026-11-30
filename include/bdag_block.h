@@ -40,6 +40,10 @@ bool bdag_block_serialize(
     size_t capacity,
     size_t *written);
 
+/*
+ * block_out must be zero-initialized and must not own allocated memory.
+ * On failure, block_out remains unchanged.
+ */
 bool bdag_block_deserialize(
     const uint8_t *buffer,
     size_t length,
