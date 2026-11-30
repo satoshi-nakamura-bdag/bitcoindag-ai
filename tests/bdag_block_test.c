@@ -12,7 +12,7 @@
     } \
 } while (0)
 
-static void initialize_transaction(BdagTransaction *transaction,
+static bool initialize_transaction(BdagTransaction *transaction,
                                    const uint8_t chain_id[32])
 {
     (void)memset(transaction, 0, sizeof(*transaction));
@@ -20,6 +20,12 @@ static void initialize_transaction(BdagTransaction *transaction,
     (void)memcpy(transaction->chain_id, chain_id, 32U);
     transaction->inputs = calloc(1U, sizeof(*transaction->inputs));
     transaction->outputs = calloc(1U, sizeof(*transaction->outputs));
+    if (transaction->inputs == NULL || transaction->outputs == NULL) {
+        free(transaction->inputs);
+        free(transaction->outputs);
+        (void)memset(transaction, 0, sizeof(*transaction));
+        return false;
+    }
     transaction->input_count = 1U;
     transaction->output_count = 1U;
     transaction->inputs[0].previous_output.output_index = 3U;
@@ -27,6 +33,7 @@ static void initialize_transaction(BdagTransaction *transaction,
     transaction->outputs[0].lock_type = 1U;
     (void)memset(transaction->outputs[0].lock_data, 0xA5,
                  sizeof(transaction->outputs[0].lock_data));
+    return true;
 }
 
 int main(void)
@@ -44,11 +51,10 @@ int main(void)
     BdagBlock block = {0};
     BdagBlock decoded = {0};
     BdagBlock invalid;
-    size_t i;
 
     (void)memset(chain_id, 0x11, sizeof(chain_id));
     (void)memset(wrong_chain_id, 0x22, sizeof(wrong_chain_id));
-    initialize_transaction(&transaction, chain_id);
+    CHECK(initialize_transaction(&transaction, chain_id));
 
     block.version = BDAG_BLOCK_VERSION;
     (void)memcpy(block.chain_id, chain_id, sizeof(chain_id));
@@ -74,7 +80,6 @@ int main(void)
     CHECK(decoded.transaction_count == 1U);
     CHECK(bdag_block_compute_hash(&decoded, chain_id, decoded_hash));
     CHECK(memcmp(original_hash, decoded_hash, sizeof(original_hash)) == 0);
-
     bdag_block_free(&decoded);
 
     CHECK(!bdag_block_deserialize(encoded, written, wrong_chain_id, &decoded));
@@ -88,22 +93,18 @@ int main(void)
     CHECK(!bdag_block_validate_structure(&invalid, chain_id));
 
     invalid = block;
-    invalid.parent_hashes[0][0] = 0U;
-    invalid.parent_hashes[0][1] = 0U;
-    CHECK(bdag_block_validate_structure(&invalid, chain_id));
+    invalid.parent_count = 2U;
+    (void)memset(invalid.parent_hashes[0], 0x02, BDAG_BLOCK_HASH_BYTES);
+    (void)memset(invalid.parent_hashes[1], 0x01, BDAG_BLOCK_HASH_BYTES);
+    CHECK(!bdag_block_validate_structure(&invalid, chain_id));
 
-    initialize_transaction(&duplicate, chain_id);
+    CHECK(initialize_transaction(&duplicate, chain_id));
     transactions[0] = transaction;
     transactions[1] = duplicate;
     invalid = block;
     invalid.transactions = transactions;
     invalid.transaction_count = 2U;
     CHECK(!bdag_block_validate_structure(&invalid, chain_id));
-
-    for (i = 0U; i < 2U; ++i) {
-        free(transactions[i].inputs);
-        free(transactions[i].outputs);
-    }
 
     free(transaction.inputs);
     free(transaction.outputs);
