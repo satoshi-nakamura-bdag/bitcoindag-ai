@@ -29,6 +29,10 @@ int main(void)
 
     CHECK(!bdaghash_c0_build_table(&context, 0U, table, bytes));
     CHECK(!bdaghash_c0_build_table(&context, blocks, table, bytes - 1U));
+    CHECK(!bdaghash_c0_builder_init(
+        &context, BDAGHASH_C0_BLOCK_COUNT + 1U, table, bytes, &builder));
+    CHECK(!bdaghash_c0_digest(
+        &context, payout, 7U, table, BDAGHASH_C0_BLOCK_COUNT + 1U, digest_a));
     CHECK(bdaghash_c0_builder_init(&context, blocks, table, bytes, &builder));
     CHECK(!bdaghash_c0_builder_is_complete(&builder));
     CHECK(bdaghash_c0_builder_step(&builder, table, bytes, 0U));
