@@ -1,8 +1,8 @@
-# BDAG Tokenomics — Working Draft
+# BDAG Tokenomics
 
-**Status:** allocation direction recorded; issuance and vesting rules remain unresolved.
+**Status:** Experimental tokenomics model. Allocation targets are recorded, but monetary consensus integration, genesis balances, vesting, and governance rules are not finalized.
 
-## 1. Asset parameters
+## 1. Asset Parameters
 
 - Name: BitcoinDAG AI
 - Ticker: BDAG
@@ -13,7 +13,7 @@
 
 All consensus accounting must use integer base units.
 
-## 2. Current allocation plan
+## 2. Current Allocation Plan
 
 | Allocation | BDAG | Share of 21M |
 |---|---:|---:|
@@ -28,7 +28,7 @@ All consensus accounting must use integer base units.
 
 The official exchange allocation is included within the 21,000,000 BDAG cap, not added on top of it.
 
-## 3. Proposed exchange-platform sub-allocation
+## 3. Proposed Exchange-Platform Sub-Allocation
 
 | Purpose | BDAG |
 |---|---:|
@@ -39,28 +39,77 @@ The official exchange allocation is included within the 21,000,000 BDAG cap, not
 | Emergency reserve | 100,000 |
 | **Total** | **1,000,000** |
 
-The 500,000 BDAG inventory is an asset inventory, not cash or stablecoin liquidity. A functioning exchange also requires separately funded quote-asset reserves, custody controls, operational security, and applicable legal/compliance review.
+The 500,000 BDAG inventory is an asset inventory, not cash or stablecoin liquidity. A functioning exchange also requires separately funded quote-asset reserves, custody controls, operational security, and applicable legal and compliance review.
 
-## 4. Reward split — provisional
+## 4. Experimental Mining and Validator Emission Model
 
-The current proposal divides the 9,450,000 BDAG mining/validator reward allocation as:
-- 70% mining: 6,615,000 BDAG.
-- 30% validators/delegation: 2,835,000 BDAG.
+The current implementation models the combined 9,450,000 BDAG reward allocation:
 
-A 10% annual reduction over 20 years has been discussed, but the initial annual amount, rounding, final-year adjustment, and whether these allocations are newly issued over time or reserved at genesis have not been finalized.
+- Mining allocation: 6,615,000 BDAG (70%).
+- Validator and delegation allocation: 2,835,000 BDAG (30%).
 
-## 5. Critical unresolved issuance question
+The proposed first-year emission is 945,000 BDAG:
 
-An allocation table is not an issuance schedule. Before coding monetary consensus rules, the project must decide for every category:
-- genesis issuance versus future emissions;
-- vesting/cliff and unlock schedule;
-- who controls unissued reserves and under what governance;
-- whether rewards are minted, transferred from a reserve, or both;
-- exact annual/epoch arithmetic and rounding;
-- treatment of unclaimed rewards and validator penalties.
+- Mining rewards: 661,500 BDAG.
+- Validator and delegation rewards: 283,500 BDAG.
 
-The sum of all genesis balances plus all future mintable rewards must never exceed 21,000,000 BDAG. The implementation must enforce this invariant in integer base units.
+Each reward stream is reduced by 10% annually. The next year's reward is calculated using integer base units and rounded down:
 
-## 6. Not yet specified
+`next_reward = floor(current_reward * 9 / 10)`
 
-Transaction fees, validator bond amounts, delegation limits, reward eligibility, service-provider measurements, slashing conditions, governance controls, treasury disclosures, and complete vesting schedules remain open. No exchange price, liquidity, or return is promised.
+Mining and validator rewards are reduced independently. Their yearly values are then added to obtain the total annual emission.
+
+### 4.1 Reference Calculations
+
+Under the current implementation:
+
+| Metric | Amount |
+|---|---:|
+| First-year total emission | 945,000 BDAG |
+| Twentieth-year total emission | 127,655.48732003 BDAG |
+| Cumulative emission through year 20 | 8,301,100.61411873 BDAG |
+
+Rewards continue beyond year 20 at progressively lower amounts. Because calculations use integer base units and round down, each stream eventually reaches zero. The model does not promise perpetual emissions.
+
+The cumulative reward calculation checks that mining rewards do not exceed the mining allocation and validator rewards do not exceed the validator allocation.
+
+These figures describe the experimental emission module. They are not proof that rewards are currently minted, distributed, or enforced by network consensus.
+
+## 5. Monetary Supply Invariant
+
+The maximum supply is 21,000,000 BDAG. The sum of all genesis balances, future mintable rewards, and any other authorized issuance must never exceed this cap.
+
+The current emission module checks the two reward allocations independently. It does not yet enforce the complete network-wide supply invariant or account for genesis balances and all other allocations.
+
+Before monetary consensus integration, the protocol must define and enforce:
+
+- Genesis issuance and initial balances.
+- Whether reward allocations are reserved at genesis or issued over time.
+- Vesting and unlock schedules for every allocation.
+- Authorization and governance of unissued reserves.
+- Exact epoch and annual reward arithmetic.
+- Treatment of unclaimed rewards and validator penalties.
+- A global issued-supply and remaining-supply check.
+
+No reward may be issued twice, and no state transition may exceed the maximum supply.
+
+## 6. Exchange and Reserve Controls
+
+The exchange-platform allocation must have transparent accounting and independent custody controls. Market-maker incentives, user rewards, development spending, and emergency reserves must be separately tracked.
+
+No exchange price, liquidity, listing, or financial return is promised.
+
+## 7. Remaining Protocol Decisions
+
+The following remain unspecified or require further implementation and review:
+
+- Transaction fee policy.
+- Validator bond requirements and delegation limits.
+- Reward eligibility and distribution rules.
+- Service-provider performance measurements.
+- Slashing conditions and appeal procedures.
+- Governance authority over treasury and reserves.
+- Complete vesting and release schedules.
+- Monetary consensus integration and independent security review.
+
+The emission module is currently an isolated, tested software component. It is not yet connected to block finality, transaction validation, or production minting.

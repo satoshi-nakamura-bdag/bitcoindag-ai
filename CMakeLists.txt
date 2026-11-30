@@ -158,3 +158,17 @@ target_compile_options(bdag-transaction-tests PRIVATE
     $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
 )
 add_test(NAME bdag_transaction_test COMMAND bdag-transaction-tests)
+
+add_library(bdag-emission src/bdag_emission.c)
+target_include_directories(bdag-emission PUBLIC include)
+target_compile_options(bdag-emission PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_executable(bdag-emission-tests tests/bdag_emission_test.c)
+target_link_libraries(bdag-emission-tests PRIVATE bdag-emission)
+target_compile_options(bdag-emission-tests PRIVATE
+    $<$<C_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic;-Wconversion;-Wshadow>
+)
+
+add_test(NAME bdag_emission_test COMMAND bdag-emission-tests)
