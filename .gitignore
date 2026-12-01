@@ -65,3 +65,17 @@ dkms.conf
 # Local backup files
 *.bak
 *.save
+
+# Local secrets and wallet data (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.seed
+*.mnemonic
+/secrets/
+/wallet-data/
