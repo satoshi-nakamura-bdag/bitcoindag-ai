@@ -1,7 +1,7 @@
 # BitcoinDAG AI Block V1 — Serialization Design Draft
 
-**Status:** draft; a first C17 serializer/deserializer implementation exists, but consensus rules are not frozen and this is not approved for mainnet.  
-**Implementation target:** ISO C17.  
+**Status:** draft; a first C17 serializer/deserializer implementation exists, but consensus rules are not frozen and this is not approved for mainnet.
+**Implementation target:** ISO C17.
 **Hash algorithm:** SHA-256 using a block-specific domain separator.
 
 This document defines a minimal canonical block envelope that can be implemented and tested independently of DAG ordering and BFT finality. Any item marked **PROPOSED** requires review before it becomes consensus-critical.
