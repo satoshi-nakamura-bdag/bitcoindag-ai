@@ -138,7 +138,6 @@ int main(void)
     CHECK(!bdag_block_validate_structure(&invalid, chain_id));
 
     /* Reject a zero transaction length before attempting transaction parsing. */
-    (void)memcpy(encoded, encoded, written == 123U ? encoded_size : encoded_size);
     encoded[88] = 0U;
     encoded[89] = 0U;
     encoded[90] = 0U;
