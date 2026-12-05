@@ -114,6 +114,55 @@ int main(void)
     invalid.transaction_count = 2U;
     CHECK(!bdag_block_validate_structure(&invalid, chain_id));
 
+    /* Serialization must fail without writing into an undersized buffer. */
+    written = 123U;
+    CHECK(!bdag_block_serialize(&block, chain_id, encoded,
+                                encoded_size - 1U, &written));
+    CHECK(written == 123U);
+
+    /* Reject malformed fixed fields and every currently defined count bound. */
+    invalid = block;
+    invalid.version = (uint16_t)(BDAG_BLOCK_VERSION + 1U);
+    CHECK(!bdag_block_validate_structure(&invalid, chain_id));
+
+    invalid = block;
+    invalid.parent_count = 0U;
+    CHECK(!bdag_block_validate_structure(&invalid, chain_id));
+
+    invalid = block;
+    invalid.parent_count = (uint16_t)(BDAG_BLOCK_MAX_PARENTS + 1U);
+    CHECK(!bdag_block_validate_structure(&invalid, chain_id));
+
+    invalid = block;
+    invalid.transaction_count = (size_t)BDAG_BLOCK_MAX_TRANSACTIONS + 1U;
+    CHECK(!bdag_block_validate_structure(&invalid, chain_id));
+
+    /* Reject a zero transaction length before attempting transaction parsing. */
+    encoded[88] = 0U;
+    encoded[89] = 0U;
+    encoded[90] = 0U;
+    encoded[91] = 0U;
+    CHECK(!bdag_block_deserialize(encoded, encoded_size, chain_id, &decoded));
+
+    /* Reject an oversized transaction length and an unsupported wire version. */
+    CHECK(bdag_block_serialize(&block, chain_id, encoded,
+                               sizeof(encoded), &written));
+    encoded[88] = 0xFFU;
+    encoded[89] = 0xFFU;
+    encoded[90] = 0xFFU;
+    encoded[91] = 0xFFU;
+    CHECK(!bdag_block_deserialize(encoded, written, chain_id, &decoded));
+    CHECK(bdag_block_serialize(&block, chain_id, encoded,
+                               sizeof(encoded), &written));
+    encoded[0] = 0U;
+    encoded[1] = 2U;
+    CHECK(!bdag_block_deserialize(encoded, written, chain_id, &decoded));
+
+    /* Hashing and sizing reject missing required arguments. */
+    CHECK(!bdag_block_serialized_size(&block, chain_id, NULL));
+    CHECK(!bdag_block_compute_hash(&block, chain_id, NULL));
+    CHECK(!bdag_block_serialize(&block, chain_id, NULL, 0U, &written));
+
     free(transaction.inputs);
     free(transaction.outputs);
     free(duplicate.inputs);
